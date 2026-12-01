@@ -117,7 +117,7 @@ SUBROUTINE mynnsfc_wrapper_run(            &
 
 
 ! should be moved to inside the mynn:
-      use machine , only : kind_phys
+      use ccpp_kinds , only : kind_phys
       use module_sf_mynnsfc_common, only: cp, grav, r_d, r_v, rcp, xlv, &
          xlf, ep_2, ep_3, g_inv, p608, karman, zero, one
       use module_sf_mynnsfc_driver, only: mynnsfc_driver
