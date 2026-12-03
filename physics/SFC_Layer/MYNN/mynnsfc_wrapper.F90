@@ -1,7 +1,7 @@
 !> \file mynnsfc_wrapper.F90
 !!
 
-!>  This Model ontains all of the code related to running the MYNN surface layer scheme
+!>  This module contains all of the code related to running the MYNN surface layer scheme
       MODULE mynnsfc_wrapper
 
           USE module_sf_mynnsfc_driver
