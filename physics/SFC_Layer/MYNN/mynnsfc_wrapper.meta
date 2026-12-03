@@ -596,7 +596,7 @@
   intent = inout
 [ch_wat]
   standard_name = surface_drag_coefficient_for_heat_and_moisture_in_air_over_water
-  long_name = surface exchange coeff heat surface exchange coeff heat & moisture over ocean moisture over water
+  long_name = surface exchange coeff heat & moisture over water
   units = none
   dimensions = (horizontal_dimension)
   type = real
