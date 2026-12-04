@@ -351,8 +351,7 @@ SUBROUTINE mynnedmf_wrapper_run(        &
       integer, dimension(:), intent(inout) ::                            &
      &        kpbl
 
-      real(kind_phys), dimension(:), intent(in)   , optional ::          &
-     &        usfco,vsfco
+      real(kind_phys), dimension(:), intent(in) ::  usfco,vsfco
       real(kind_phys), dimension(:), intent(inout), optional ::          &
      &        dusfc_cpl,dvsfc_cpl,dtsfc_cpl,dqsfc_cpl
       real(kind_phys), dimension(:), intent(inout), optional ::          &
