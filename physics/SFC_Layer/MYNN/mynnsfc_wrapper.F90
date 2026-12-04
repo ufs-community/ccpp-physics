@@ -332,6 +332,8 @@ SUBROUTINE mynnsfc_wrapper_run(            &
 
 !$acc exit data delete(qsfc_lnd_ruc, qsfc_ice_ruc)
 !$acc exit data delete(phii, qvsh, slmsk)
+!$acc update self(dz, th, qv, xland, mavail, cpm, qgh, snowh_wat, hfx, qfx, rmol, &
+!$acc             znt_lnd, znt_wat, znt_ice, qsfc_lnd, qsfc_ice)
 
       do i=1,im      
         if (.not. flag_iter(i)) cycle
@@ -451,6 +453,7 @@ SUBROUTINE mynnsfc_wrapper_run(            &
             ztmax_ice(i)=max(zt(1),ztmin)
         endif
     enddo
+!$acc update device(znt_lnd, znt_wat, znt_ice, rmol, qsfc_lnd, qsfc_ice)
 !$acc exit data delete(hfx, znt, psim, psih, chs,          &
 !$acc                   mavail, xland, GZ1OZ0, cpm, qgh,    &
 !$acc                   qfx, snowh_wat, t3d, exner)
