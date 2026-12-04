@@ -4,7 +4,9 @@
 !>  This module contains all of the code related to running the MYNN surface layer scheme
       MODULE mynnsfc_wrapper
 
-          USE module_sf_mynnsfc_driver
+          USE module_sf_mynnsfc_driver, only: mynnsfc_init, mynnsfc_driver
+
+          implicit none
 
           !Global variables:
           INTEGER, PARAMETER :: psi_opt = 0   !0: MYNN
@@ -120,9 +122,7 @@ SUBROUTINE mynnsfc_wrapper_run(            &
       use ccpp_kinds , only : kind_phys
       use module_sf_mynnsfc_common, only: cp, grav, r_d, r_v, rcp, xlv, &
          xlf, ep_2, ep_3, g_inv, p608, karman, zero, one
-      use module_sf_mynnsfc_driver, only: mynnsfc_driver
 
-!      USE module_sf_mynn, only : SFCLAY_mynn
 !tgs - info on iterations:
 !     flag_iter- logical, execution or not (im)
 !                when iter = 1, flag_iter = .true. for all grids   im   !
