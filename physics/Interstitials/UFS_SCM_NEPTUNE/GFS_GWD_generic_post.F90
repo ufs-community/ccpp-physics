@@ -11,8 +11,9 @@ contains
 !!  \section general General Algorithm
 !!  \section detailed Detailed Algorithm
 !>  @{
-      subroutine GFS_GWD_generic_post_run(im, levs, ntrac, tend_opt_gwd, lssav, ldiag3d, dtf, dtp, dusfcg, dvsfcg, ten_t, ten_u, ten_v, ten_q, dudt, dvdt, dtdt, dqdt, &
-      &  dugwd, dvgwd, gt0, gq0, gu0, gv0, flag_for_gwd_generic_tend, dtend, dtidx, index_of_temperature, index_of_x_wind,  &
+      subroutine GFS_GWD_generic_post_run(im, levs, ntrac, tend_opt_gwd, lssav, ldiag3d, dtf, dtp, dusfcg, dvsfcg, ten_t, &
+      &  ten_u, ten_v, ten_q, dudt, dvdt, dtdt, dqdt, &
+      &  dugwd, dvgwd, gt0, gq0, gu0, gv0, flag_for_gwd_generic_tend, dtend, dtidx, index_of_temperature, index_of_x_wind, &
       &  index_of_y_wind, index_of_process_orographic_gwd, errmsg, errflg)
 
       use ccpp_kinds, only : kind_phys
