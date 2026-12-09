@@ -60,7 +60,8 @@
         implicit none
 
         integer,                                intent(in) :: im
-        logical,                                intent(in) :: cplflx, cplaqm, cplchm, cplcat, cplwav, cpllnd, cpllm4, cpl_fire, lssav
+        logical,                                intent(in) :: cplflx, cplaqm, cplchm, cplcat, cplwav, cpllnd, cpllm4, &
+                                                               cpl_fire, lssav
         logical, dimension(:),                  intent(in) :: dry, icy, wet
         integer,                                intent(in) :: lsm, lsm_noahmp
         real(kind=kind_phys),                   intent(in) :: dtf
