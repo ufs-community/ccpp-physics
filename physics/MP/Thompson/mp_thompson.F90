@@ -224,16 +224,13 @@ module mp_thompson
          rho = con_eps*prsl/(con_rd*tgrs*(qv+con_eps))
          orho = 1.0/rho
 
-         ! Ensure we have 1st guess ice number where mass non-zero but no number.
+         ! Ensure we have 1st guess ice number where mass is < R1 but no number.
          where(qi .LE. R1) ni=0.0
          where(qi .GT. R1 .and. ni .LE. 0.0) ni = make_IceNumber(qi*rho, tgrs) * orho
-         !where(qi .EQ. 0.0 .and. ni .GT. 0.0) ni=0.0
 
-         ! Ensure we have 1st guess rain number where mass non-zero but no number.
+         ! Ensure we have 1st guess rain number where mass is < R1 but no number.
          where(qr .LE. R1) nr=0.0
          where(qr .GT. R1 .and. nr .LE. 0.0) nr = make_RainNumber(qr*rho, tgrs) * orho
-         !where(qr .EQ. 0.0 .and. nr .GT. 0.0) nr=0.0
-
 
          !..Check for existing aerosol data, both CCN and IN aerosols.  If missing
          !.. fill in just a basic vertical profile, somewhat boundary-layer following.
@@ -309,10 +306,9 @@ module mp_thompson
              endif
            endif
 
-           ! Ensure we have 1st guess cloud droplet number where mass non-zero but no number.
+           ! Ensure we have 1st guess cloud droplet number where mass is < R1 but no number.
            where(qc .LE. R1) nc=0.0
            where(qc .GT. R1 .and. nc .LE. 0.0) nc = make_DropletNumber(qc*rho, nwfa*rho) * orho
-           !where(qc .EQ. 0.0 .and. nc .GT. 0.0) nc = 0.0
 
            ! Ensure non-negative aerosol number concentrations.
            where(nwfa .LE. 0.0) nwfa = 1.1E6
@@ -323,10 +319,9 @@ module mp_thompson
  
         else if (merra2_aerosol_aware) then
 
-           ! Ensure we have 1st guess cloud droplet number where mass non-zero but no number.
+           ! Ensure we have 1st guess cloud droplet number where mass is < R1 but no number.
            where(qc .LE. R1) nc=0.0
            where(qc .GT. R1 .and. nc .LE. 0.0) nc = make_DropletNumber(qc*rho, nwfa*rho) * orho
-           !where(qc .EQ. 0.0 .and. nc .GT. 0.0) nc = 0.0
 
          else
 
