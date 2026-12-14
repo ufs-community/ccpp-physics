@@ -598,6 +598,13 @@
   type = real
   kind = kind_phys
   intent = in
+[sigmab_coldstart]
+  standard_name = flag_to_cold_start_for_sigmab_init
+  long_name = flag to cold start for sigmab initialization
+  units = flag
+  dimensions = ()
+  type = logical
+  intent = in
 [lbb1]
   standard_name = tuning_parameter_for_updraft_velocity_entrainment_term
   long_name = tuning parameter for updraft velocity entrainment term

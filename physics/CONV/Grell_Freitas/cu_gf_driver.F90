@@ -230,7 +230,7 @@ contains
 
    integer :: i,j,k,icldck,ipr,jpr,jpr_deep,ipr_deep,uidx,vidx,tidx,qidx
    integer :: itf,jtf,ktf,iss,jss,nbegin,nend,cliw_idx,clcw_idx
-   integer :: high_resolution
+   integer :: high_resolution, conv_sub
    real(kind=kind_phys)    :: clwtot,clwtot1,excess,tcrit,tscl_kf,dp,dq,sub_spread,subcenter
    real(kind=kind_phys)    :: dsubclw,dsubclws,dsubclwm,dtime_max,ztm,ztq,hfm,qfm,rkbcon,rktop
    real(kind=kind_phys), dimension(km)   :: massflx,trcflx_in1,clw_in1,po_cup
@@ -246,6 +246,7 @@ contains
    real(kind=kind_phys), dimension (im)  :: hfx,qfx
 !$acc declare create(hfx,qfx)
    real(kind=kind_phys) tem,tem1,tf,tcr,tcrf,psum
+   real(kind=kind_phys) :: cliw_candidate, clcw_candidate, clw_total_candidate
    real(kind=kind_phys) :: cliw_shal,clcw_shal,tem_shal, cliw_both, weight_sum
    real(kind=kind_phys) :: cliw_deep,clcw_deep,tem_deep, clcw_both
    integer :: cliw_deep_idx, clcw_deep_idx, cliw_shal_idx, clcw_shal_idx
@@ -275,6 +276,9 @@ contains
      ichoice   = ichoice_in
      ichoicem  = ichoicem_in
      ichoice_s = ichoice_s_in
+  !  whether turn off convective subsidence for clcw and ice
+  ! 0=off, 1=on; 0 for better stability
+     conv_sub = 0
      if(do_cap_suppress) then
 !$acc serial
        do itime=1,num_dfi_radar
@@ -442,7 +446,7 @@ contains
       ccn_m(i) = 0.
 
       ! set aod and ccn
-      if ((flag_init .and. .not.flag_restart) .or. gf_coldstart) then
+      if (flag_init .and. (.not.flag_restart .or. gf_coldstart)) then
         aod_gf(i)=aodc0
       else
         if((cactiv(i).eq.0) .and. (cactiv_m(i).eq.0))then
@@ -917,7 +921,8 @@ contains
             enddo
 !$acc end kernels
 !
-!$acc parallel loop private(kstop,dtime_max,massflx,trcflx_in1,clw_in1,po_cup)
+!$acc parallel loop private(kstop,dtime_max,massflx,trcflx_in1,clw_in1,po_cup, &
+!$acc                       cliw_candidate,clcw_candidate,clw_total_candidate)
             do i=its,itf
             massflx(:)=0.
             trcflx_in1(:)=0.
@@ -986,8 +991,12 @@ contains
 
              massflx   (1)=0.
              trcflx_in1(1)=0.
-             call fct1d3 (kstop,kte,dtime_max,po_cup,                  &
+
+             !Turn off convective subsidence for clcw and ice.
+             if (conv_sub .eq. 1) then
+               call fct1d3 (kstop,kte,dtime_max,po_cup,              &
                             clw_in1,massflx,trcflx_in1,clw_ten(i,:),g)
+             end if
 
              do k=1,kstop
                tem  = dt*(outqcs(i,k)*cutens(i)+outqc(i,k)*cuten(i)    &
@@ -995,13 +1004,31 @@ contains
                       +clw_ten(i,k)                                    &
                          )
                tem1 = max(0.0, min(1.0, (tcr-t(i,k))*tcrf))
-               if (clcw(i,k) .gt. -999.0) then
-                new_cliw(i,k) = max(0.,cliw(i,k) + tem * tem1)            ! ice
-                new_clcw(i,k) = max(0.,clcw(i,k) + tem *(1.0-tem1))       ! water
+               if (clcw(i,k) .gt. -999.0_kind_phys) then
+                  cliw_candidate = cliw(i,k) + tem*tem1
+                  clcw_candidate = clcw(i,k) + tem*(1.0_kind_phys-tem1)
+                  clw_total_candidate = cliw(i,k) + clcw(i,k) + tem
+
+                  ! Preserve the total condensate when the temperature-based
+                  ! partition attempts to remove more than one phase contains.
+                  if (clw_total_candidate < 0.0_kind_phys) then
+                     ! No nonnegative partition can preserve a negative total.
+                     new_cliw(i,k) = 0.0_kind_phys
+                     new_clcw(i,k) = 0.0_kind_phys
+                  else if (cliw_candidate < 0.0_kind_phys) then
+                     new_cliw(i,k) = 0.0_kind_phys
+                     new_clcw(i,k) = clw_total_candidate
+                  else if (clcw_candidate < 0.0_kind_phys) then
+                     new_cliw(i,k) = clw_total_candidate
+                     new_clcw(i,k) = 0.0_kind_phys
+                  else
+                     new_cliw(i,k) = cliw_candidate
+                     new_clcw(i,k) = clcw_candidate
+                  endif
                 dcliw(i,k) = (new_cliw(i,k) - cliw(i,k))/dt
                 dclcw(i,k) = (new_clcw(i,k) - clcw(i,k))/dt
                else
-                new_cliw(i,k) = max(0.,cliw(i,k) + tem)
+                new_cliw(i,k) = max(0.0_kind_phys, cliw(i,k) + tem)
                 dcliw(i,k) = (new_cliw(i,k) - cliw(i,k))/dt
                endif
                

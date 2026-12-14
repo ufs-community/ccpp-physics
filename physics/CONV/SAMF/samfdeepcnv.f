@@ -3174,7 +3174,7 @@ c
          flag_mid = .false.
 
          call progsigma_calc(im,km,first_time_step,restart,flag_shallow,
-     &        flag_mid,del,tmfq,qmicro_loc,dbyo1,zdqca,
+     &        flag_mid,sigmab_coldstart,del,tmfq,qmicro_loc,dbyo1,zdqca,
      &        omega_u,zeta,real(hvap, kind=conv_wp),real(delt, 
      &        kind=conv_wp),qadv,kb,kbcon1,ktcon,cnvflg,real(betascu, 
      &        kind=conv_wp),real(betamcu, kind=conv_wp),real(betadcu, 
