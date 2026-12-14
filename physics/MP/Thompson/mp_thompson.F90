@@ -11,7 +11,7 @@ module mp_thompson
       use ccpp_kinds, only : kind_phys
 
       use module_mp_thompson, only : thompson_init, mp_gt_driver, thompson_final, calc_effectRad
-      use module_mp_thompson, only : naIN0, naIN1, naCCN0, naCCN1, eps
+      use module_mp_thompson, only : naIN0, naIN1, naCCN0, naCCN1, eps, R1
       use module_mp_thompson, only : re_qc_min, re_qc_max, re_qi_min, re_qi_max, re_qs_min, re_qs_max
 
       use module_mp_thompson_make_number_concentrations, only: make_IceNumber, make_DropletNumber, make_RainNumber
@@ -225,14 +225,14 @@ module mp_thompson
          orho = 1.0/rho
 
          ! Ensure we have 1st guess ice number where mass non-zero but no number.
-         where(qi .LE. 0.0) ni=0.0
-         where(qi .GT. 0 .and. ni .LE. 0.0) ni = make_IceNumber(qi*rho, tgrs) * orho
-         where(qi .EQ. 0.0 .and. ni .GT. 0.0) ni=0.0
+         where(qi .LE. R1) ni=0.0
+         where(qi .GT. R1 .and. ni .LE. 0.0) ni = make_IceNumber(qi*rho, tgrs) * orho
+         !where(qi .EQ. 0.0 .and. ni .GT. 0.0) ni=0.0
 
          ! Ensure we have 1st guess rain number where mass non-zero but no number.
-         where(qr .LE. 0.0) nr=0.0
-         where(qr .GT. 0 .and. nr .LE. 0.0) nr = make_RainNumber(qr*rho, tgrs) * orho
-         where(qr .EQ. 0.0 .and. nr .GT. 0.0) nr=0.0
+         where(qr .LE. R1) nr=0.0
+         where(qr .GT. R1 .and. nr .LE. 0.0) nr = make_RainNumber(qr*rho, tgrs) * orho
+         !where(qr .EQ. 0.0 .and. nr .GT. 0.0) nr=0.0
 
 
          !..Check for existing aerosol data, both CCN and IN aerosols.  If missing
@@ -310,9 +310,9 @@ module mp_thompson
            endif
 
            ! Ensure we have 1st guess cloud droplet number where mass non-zero but no number.
-           where(qc .LE. 0.0) nc=0.0
-           where(qc .GT. 0 .and. nc .LE. 0.0) nc = make_DropletNumber(qc*rho, nwfa*rho) * orho
-           where(qc .EQ. 0.0 .and. nc .GT. 0.0) nc = 0.0
+           where(qc .LE. R1) nc=0.0
+           where(qc .GT. R1 .and. nc .LE. 0.0) nc = make_DropletNumber(qc*rho, nwfa*rho) * orho
+           !where(qc .EQ. 0.0 .and. nc .GT. 0.0) nc = 0.0
 
            ! Ensure non-negative aerosol number concentrations.
            where(nwfa .LE. 0.0) nwfa = 1.1E6
@@ -324,9 +324,9 @@ module mp_thompson
         else if (merra2_aerosol_aware) then
 
            ! Ensure we have 1st guess cloud droplet number where mass non-zero but no number.
-           where(qc .LE. 0.0) nc=0.0
-           where(qc .GT. 0 .and. nc .LE. 0.0) nc = make_DropletNumber(qc*rho, nwfa*rho) * orho
-           where(qc .EQ. 0.0 .and. nc .GT. 0.0) nc = 0.0
+           where(qc .LE. R1) nc=0.0
+           where(qc .GT. R1 .and. nc .LE. 0.0) nc = make_DropletNumber(qc*rho, nwfa*rho) * orho
+           !where(qc .EQ. 0.0 .and. nc .GT. 0.0) nc = 0.0
 
          else
 
