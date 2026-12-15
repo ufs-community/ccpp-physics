@@ -99,7 +99,10 @@ contains
 
     real(kind=conv_wp) :: dp,dz,pi_conv,discr
     real(kind=conv_wp) :: rhs_exp
-
+    real(kind=conv_wp) :: dp,dz,pi_conv,discr
+    real(kind=conv_wp) :: rhs_exp
+    real(kind=conv_wp) :: dp_km1,dz_km1,pi_km1
+    
     real(kind=conv_wp) :: omega_eps
     real(kind=conv_wp) :: a_eps,b_eps,disc_eps
 
@@ -321,14 +324,34 @@ contains
 
                    memory_term = omega(i,k)
 
-                   buoy_term = -0.5_conv_wp * dt_sub * lbb2      &
+                   buoy_term = -0.5_conv_wp * dt_sub * bb2_prof(i,k)      &
                         * buo(i,k) * pi_conv
 
                    if (k == kbcon1(i)) then
                       adv_term = 0.0_conv_wp
                    else
-                      adv_term = -dt_sub * omega(i,k)             &
-                            * (omega(i,k-1)-omega(i,k)) / dp
+
+                      ! Pressure-to-height conversion at the level below.
+                      dp_km1 = 1000.0_conv_wp * del(i,k-1)
+                      dz_km1 = zi(i,k) - zi(i,k-1)
+
+                      if (dp_km1 > 0.0_conv_wp .and. &
+                           dz_km1 > 1.0e-12_conv_wp) then
+                         
+                         pi_km1 = dp_km1 / dz_km1
+                         
+                         ! Vertical momentum advection accounting for
+                         ! the vertical variation in atmospheric density.
+                         adv_term = -dt_sub * bb4_prof(i,k) *omega(i,k)  &
+                              * pi_conv                              &
+                              * (omega(i,k-1)/pi_km1                  &
+                              - omega(i,k)/pi_conv) / dp
+                         
+                      else
+                         
+                         adv_term = 0.0_conv_wp
+
+                      endif
 
                    endif
                    rhs_exp = memory_term + buoy_term + adv_term
@@ -343,7 +366,7 @@ contains
                         * drag(i,k) / pi_conv
 
                    termB(i,k) = 1.0_conv_wp                       &
-                        + 0.5_conv_wp * dt_sub * wush(i,k)
+                        + 0.5_conv_wp * dt_sub * wush(i,k) * lbb3
 
                    termC(i,k) = -rhs_exp
 
@@ -356,8 +379,8 @@ contains
                       if (abs(termB(i,k)) > b_eps) then
                          omega_new(i,k) = -termC(i,k) / termB(i,k)
                       else
-                         ! Degenerate case: retain previous state.
-                         omega_new(i,k) = omega(i,k)
+                         ! Degenerate case
+                         omega_new(i,k) = 0.0_conv_wp
                       endif
 
                    else
@@ -375,8 +398,8 @@ contains
 
                       else
 
-                         ! No real solution: retain previous state.
-                         omega_new(i,k) = omega(i,k)
+                         ! No real solution
+                         omega_new(i,k) = 0.0_conv_wp
 
                       endif
 
