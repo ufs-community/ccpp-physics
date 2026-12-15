@@ -537,9 +537,8 @@ integer,              intent(in)  :: &
 
 
 logical, intent(in)  :: uni_cld, lmfshal, lmfdeep2, effr_in, &
-     do_mynnedmf, lgfdlmprad, top_at_1, lcrick, lcnorm &
+     do_mynnedmf, lgfdlmprad, top_at_1, lcrick, lcnorm 
    
-
 real (kind=kind_phys), dimension(:,:,:), intent(in) :: ccnd, &
                                                        tracer1
 real (kind=kind_phys), dimension(:,:), intent(in) :: plvl, plyr, &
@@ -1441,7 +1440,7 @@ implicit none
 integer,  intent(in) :: IX, NLAY, NLP1
 integer,  intent(in) :: ntrac, ntcw, ntiw, ntrw, ntsw, ntgl
 
-logical, intent(in)  :: uni_cld, lmfshal, lmfdeep2, lcnorm &
+logical, intent(in)  :: uni_cld, lmfshal, lmfdeep2, lcnorm 
 
 real (kind=kind_phys), dimension(:,:), intent(in) :: plvl, plyr, &
        tlyr, qlyr, qstl, rhly, cldcov, delp, dz, dzlay, &
