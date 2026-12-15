@@ -99,8 +99,6 @@ contains
 
     real(kind=conv_wp) :: dp,dz,pi_conv,discr
     real(kind=conv_wp) :: rhs_exp
-    real(kind=conv_wp) :: dp,dz,pi_conv,discr
-    real(kind=conv_wp) :: rhs_exp
     real(kind=conv_wp) :: dp_km1,dz_km1,pi_km1
     
     real(kind=conv_wp) :: omega_eps
