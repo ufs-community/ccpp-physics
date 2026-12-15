@@ -2155,7 +2155,8 @@ c
             sigmain_loc(:,:) = 0.0_conv_wp
          endif
 !      Initial computations, dynamic q-tendency
-         if(first_time_step .and. (.not.restart .or. sigmab_coldstart))then
+         if(first_time_step .and. (.not.restart .or. 
+     &              sigmab_coldstart))then
             do k = 1,km
                do i = 1,im
                   qadv(i,k)=0.0_conv_wp
