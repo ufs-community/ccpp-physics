@@ -17,32 +17,24 @@
 !!
       subroutine GFS_rad_time_vary_timestep_init (lrseeds, rseeds,                     &
               lslwr, lsswr, isubc_lw, isubc_sw, icsdsw, icsdlw, cnx, cny, isc, jsc,    &
-              imap, jmap, sec, kdt, imp_physics, imp_physics_zhao_carr, ipsd0, ipsdlim,&
-              ps_2delt, ps_1delt, t_2delt, t_1delt, qv_2delt, qv_1delt, t, qv, ps,     &
+              imap, jmap, sec, kdt, imp_physics, ipsd0, ipsdlim,                       &
               errmsg, errflg)
 
          use mersenne_twister,          only: random_setseed, random_index, random_stat
-         use machine,                   only: kind_phys
+         use ccpp_kinds,                   only: kind_phys
          use radcons,                   only: qmin, con_100
 
          implicit none
 
          ! Interface variables
          logical,                intent(in)    :: lrseeds
-         integer,                intent(in)    :: rseeds(:,:)
+         integer,                intent(in), optional :: rseeds(:,:)
          integer,                intent(in)    :: isubc_lw, isubc_sw, cnx, cny, isc, jsc, kdt
-         integer,                intent(in)    :: imp_physics, imp_physics_zhao_carr, ipsd0, ipsdlim
+         integer,                intent(in)    :: imp_physics, ipsd0, ipsdlim
          logical,                intent(in)    :: lslwr, lsswr
-         integer,                intent(inout) :: icsdsw(:), icsdlw(:)
+         integer,                intent(inout), optional :: icsdsw(:), icsdlw(:)
          integer,                intent(in)    :: imap(:), jmap(:)
          real(kind_phys),        intent(in)    :: sec
-         real(kind_phys),        intent(inout) :: ps_2delt(:)
-         real(kind_phys),        intent(inout) :: ps_1delt(:)
-         real(kind_phys),        intent(inout) :: t_2delt(:,:)
-         real(kind_phys),        intent(inout) :: t_1delt(:,:)
-         real(kind_phys),        intent(inout) :: qv_2delt(:,:)
-         real(kind_phys),        intent(inout) :: qv_1delt(:,:)
-         real(kind_phys),        intent(in)    :: t(:,:), qv(:,:), ps(:)
          character(len=*),       intent(out)   :: errmsg
          integer,                intent(out)   :: errflg
 
@@ -81,17 +73,6 @@
                enddo
              end if !lrseeds
            endif  ! isubc_lw and isubc_sw
-
-           if (imp_physics == imp_physics_zhao_carr) then
-             if (kdt == 1) then
-               t_2delt  = t
-               t_1delt  = t
-               qv_2delt = qv
-               qv_1delt = qv
-               ps_2delt = ps
-               ps_1delt = ps
-             endif
-           endif
 
          endif
 

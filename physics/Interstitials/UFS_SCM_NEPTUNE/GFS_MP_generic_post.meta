@@ -2,7 +2,7 @@
 [ccpp-table-properties]
   name = GFS_MP_generic_post
   type = scheme
-  dependencies = ../../MP/calpreciptype.f90,../../hooks/machine.F
+  dependencies = ../../MP/calpreciptype.f90
 
 ########################################################################
 [ccpp-arg-table]
@@ -29,6 +29,13 @@
   dimensions = ()
   type = integer
   intent = in
+[tend_opt_mp]
+  standard_name = control_for_application_method_of_microphysics_tendencies
+  long_name = control for application method of microphysics tendencies
+  units = 1
+  dimensions = ()
+  type = integer
+  intent = in
 [rainmin]
   standard_name = lwe_thickness_of_minimum_rain_amount
   long_name = minimum rain amount
@@ -39,7 +46,7 @@
   intent = in
 [nrcm]
   standard_name = number_of_random_numbers
-  long_name = second dimension of random number stream for RAS
+  long_name = second dimension of random number stream
   units = count
   dimensions = ()
   type = integer
@@ -221,22 +228,102 @@
   type = real
   kind = kind_phys
   intent = in
-[gt0]
-  standard_name = air_temperature_of_new_state
-  long_name = temperature updated by physics
-  units = K
+[ten_t]
+  standard_name = tendency_of_air_temperature
+  long_name = tendency of air temperature calculated by one physics scheme
+  units = K s-1
   dimensions = (horizontal_loop_extent,vertical_layer_dimension)
   type = real
   kind = kind_phys
   intent = in
-[gq0]
-  standard_name = tracer_concentration_of_new_state
-  long_name = tracer concentration updated by physics
-  units = kg kg-1
+[ten_u]
+  standard_name = tendency_of_x_wind
+  long_name = tendency of x wind calculated by one physics scheme
+  units = m s-2
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = in
+[ten_v]
+  standard_name = tendency_of_y_wind
+  long_name = tendency of y wind calculated by one physics scheme
+  units = m s-2
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = in
+[ten_q]
+  standard_name = tendency_of_tracer_concentration
+  long_name = tendency of tracer concentration calculated by one physics scheme
+  units = kg kg-1 s-1
   dimensions = (horizontal_loop_extent,vertical_layer_dimension,number_of_tracers)
   type = real
   kind = kind_phys
   intent = in
+[dudt]
+  standard_name = process_split_cumulative_tendency_of_x_wind
+  long_name = tendency of the x wind
+  units = m s-2
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = inout
+[dvdt]
+  standard_name = process_split_cumulative_tendency_of_y_wind
+  long_name = tendency of the y wind
+  units = m s-2
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = inout
+[dtdt]
+  standard_name = process_split_cumulative_tendency_of_air_temperature
+  long_name = tendency of the temperature
+  units = K s-1
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = inout
+[dqdt]
+  standard_name = process_split_cumulative_tendency_of_tracers
+  long_name = tendency of the tracers due to model physics
+  units = kg kg-1 s-1
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension,number_of_tracers)
+  type = real
+  kind = kind_phys
+  intent = inout
+[gt0]
+  standard_name = air_temperature
+  long_name = air temperature
+  units = K
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = inout
+[gu0]
+  standard_name = x_wind
+  long_name = zonal wind
+  units = m s-1
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = inout
+[gv0]
+  standard_name = y_wind
+  long_name = meridional wind
+  units = m s-1
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
+  type = real
+  kind = kind_phys
+  intent = inout
+[gq0]
+  standard_name = tracer_concentration
+  long_name = tracer concentration
+  units = kg kg-1
+  dimensions = (horizontal_loop_extent,vertical_layer_dimension,number_of_tracers)
+  type = real
+  kind = kind_phys
+  intent = inout
 [prsl]
   standard_name = air_pressure
   long_name = layer mean pressure
@@ -313,7 +400,7 @@
   type = integer
   intent = in
 [imfdeepcnv_samf]
-  standard_name = identifer_for_scale_aware_mass_flux_deep_convection
+  standard_name = identifier_for_scale_aware_mass_flux_deep_convection
   long_name = flag for SAMF deep convection scheme
   units = flag
   dimensions = ()
@@ -421,22 +508,6 @@
   units = flag
   dimensions = ()
   type = logical
-  intent = in
-[save_t]
-  standard_name = air_temperature_save
-  long_name = air temperature before entering a physics scheme
-  units = K
-  dimensions = (horizontal_loop_extent,vertical_layer_dimension)
-  type = real
-  kind = kind_phys
-  intent = in
-[save_q]
-  standard_name = tracer_concentration_save
-  long_name = tracer concentration before entering a physics scheme
-  units = kg kg-1
-  dimensions = (horizontal_loop_extent,vertical_layer_dimension,number_of_tracers)
-  type = real
-  kind = kind_phys
   intent = in
 [rain0]
   standard_name = lwe_thickness_of_explicit_rain_amount
@@ -883,7 +954,7 @@
   type = integer
   intent = in
 [index_of_process_mp]
-  standard_name = index_of_microphysics_process_process_in_cumulative_change_index
+  standard_name = index_of_microphysics_process_in_cumulative_change_index
   long_name = index of microphysics transport process in second dimension of array cumulative change index
   units = index
   dimensions = ()
@@ -955,6 +1026,46 @@
   units = flag
   dimensions = (horizontal_loop_extent)
   type = integer
+  intent = in
+[t2m]
+  standard_name = air_temperature_at_2m
+  long_name = temperature at 2 m
+  units = K 
+  dimensions = (horizontal_loop_extent)
+  type = real
+  kind = kind_phys
+  intent = in
+[dpt2m]
+  standard_name = dewpoint_temperature_at_2m
+  long_name = 2 meter dewpoint temperature
+  units = K 
+  dimensions = (horizontal_loop_extent)
+  type = real
+  kind = kind_phys
+  intent = in
+[u10m]
+  standard_name = x_wind_at_10m
+  long_name = 10 meter u wind speed
+  units = m s-1
+  dimensions = (horizontal_loop_extent)
+  type = real
+  kind = kind_phys
+  intent = in
+[v10m]
+  standard_name = y_wind_at_10m
+  long_name = 10 meter v wind speed
+  units = m s-1
+  dimensions = (horizontal_loop_extent)
+  type = real
+  kind = kind_phys
+  intent = in
+[lsmask]
+  standard_name = area_type
+  long_name = landmask: sea/land/ice=0/1/2
+  units = flag
+  dimensions = (horizontal_loop_extent)
+  type = real
+  kind = kind_phys
   intent = in
 [errmsg]
   standard_name = ccpp_error_message

@@ -4,7 +4,7 @@
 !> This module contains the CCPP-compliant Noah land surface scheme driver.
       module lsm_noah
 
-      use machine,          only: kind_phys
+      use ccpp_kinds,          only: kind_phys
       use set_soilveg_mod,  only: set_soilveg
       use namelist_soilveg
       use sflx
@@ -13,7 +13,7 @@
 
       private
 
-      public :: lsm_noah_init, lsm_noah_run, lsm_noah_finalize
+      public :: lsm_noah_init, lsm_noah_run, lsm_noah_final
 
       contains
 
@@ -69,10 +69,10 @@
       end subroutine lsm_noah_init
 
 
-!> \section arg_table_lsm_noah_finalize Argument Table
-!! \htmlinclude lsm_noah_finalize.html
+!> \section arg_table_lsm_noah_final Argument Table
+!! \htmlinclude lsm_noah_final.html
 !!
-      subroutine lsm_noah_finalize(errmsg, errflg)
+      subroutine lsm_noah_final(errmsg, errflg)
 
       implicit none
 
@@ -83,7 +83,7 @@
       errmsg = ''
       errflg = 0
 
-      end subroutine lsm_noah_finalize
+      end subroutine lsm_noah_final
 
 
 ! ===================================================================== !

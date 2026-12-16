@@ -2,7 +2,7 @@
 [ccpp-table-properties]
   name = sfc_nst_pre
   type = scheme
-  dependencies = ../../hooks/machine.F,module_nst_parameters.f90,module_nst_water_prop.f90
+  dependencies = module_nst_parameters.f90,module_nst_water_prop.f90
 
 ########################################################################
 [ccpp-arg-table]
@@ -110,8 +110,8 @@
   kind = kind_phys
   intent = in
 [nthreads]
-  standard_name = number_of_openmp_threads
-  long_name = number of OpenMP threads available for physics schemes
+  standard_name = number_of_physics_threads
+  long_name = number of OpenMP threads available to scheme
   units = count
   dimensions = ()
   type = integer

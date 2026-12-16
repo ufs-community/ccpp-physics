@@ -13,7 +13,7 @@ module nst_module
   !
   ! the module of diurnal thermocline layer model
   !
-  use machine , only : kind_phys
+  use ccpp_kinds, only : kind_phys
   use module_nst_parameters , only : z_w_max, z_w_min, z_w_ini, eps_z_w, eps_conv
   use module_nst_parameters , only : eps_sfs, niter_z_w, niter_conv, niter_sfs, ri_c
   use module_nst_parameters , only : ri_g, omg_m, omg_sh,  kw => tc_w, visw, t0k, cp_w
@@ -279,7 +279,7 @@ contains
        tr_fca = 1.0
        if ( xz_fca >= z_w_max ) then
           call dtl_reset_cv(xt,xs,xu,xv,xz)
-          go to 10
+          return
        endif
     endif
     !  apply tla
@@ -296,7 +296,7 @@ contains
           tr_tla = 1.0
           if ( xz_tla >= z_w_max ) then
              call dtl_reset_cv(xt,xs,xu,xv,xz)
-             go to 10
+             return
           endif
        endif
     endif
@@ -306,13 +306,11 @@ contains
     if ( t0 > tw_max ) then
        if ( xz >= z_w_max ) then
           call dtl_reset_cv(xt,xs,xu,xv,xz)
-          go to 10
+          return
        endif
     endif
 
     xz = max(xz_mda,xz_fca,xz_tla,xz_mwa)
-
-10  continue
 
   end subroutine dtm_1p_zwa
 

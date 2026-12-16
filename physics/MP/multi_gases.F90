@@ -35,7 +35,7 @@ module ccpp_multi_gases_mod
 !     <td>rdgas, cp_air</td>
 !   </tr>
 ! </table>
-      use machine, only: kind_dyn
+      use ccpp_kinds, only: kind_dyn
       ! DH* TODO - MAKE THIS INPUT ARGUMENTS
       use physcons, only : rdgas => con_rd_dyn, &
                            cp_air => con_cp_dyn
@@ -133,14 +133,14 @@ module ccpp_multi_gases_mod
 ! ----------------------------------------------------------------
 
 ! ----------------------------------------------------------------
-      subroutine multi_gases_finalize()
+      subroutine multi_gases_final()
 
       if(allocated(vir )) deallocate(vir )
       if(allocated(vicv)) deallocate(vicp)
       if(allocated(vicp)) deallocate(vicv)
 
       return
-      end subroutine multi_gases_finalize
+      end subroutine multi_gases_final
 ! ----------------------------------------------------------------
 
 ! --------------------------------------------------------

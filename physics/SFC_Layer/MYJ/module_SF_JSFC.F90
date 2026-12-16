@@ -16,7 +16,7 @@
 !-----------------------------------------------------------------------
 !
 
-      USE machine, only: kfpt => kind_phys
+      USE ccpp_kinds, only: kfpt => kind_phys
 
       IMPLICIT NONE
 !
@@ -336,21 +336,19 @@
 !
 !***  FIND THE HEIGHT OF THE PBL
 !
-          LPBL=LMH
+          LPBL=1
           DO K=LMH-1,1,-1
             IF(Q2K(K)<=EPSQ2(K)*FH) THEN
               LPBL=K
-              GO TO 110
+              EXIT
             ENDIF
           ENDDO
-!
-          LPBL=1
 !
 !-----------------------------------------------------------------------
 !--------------THE HEIGHT OF THE PBL------------------------------------
 !-----------------------------------------------------------------------
 !
- 110      PBLH(I,J)=ZHK(LPBL)-ZHK(LMH+1)
+          PBLH(I,J)=ZHK(LPBL)-ZHK(LMH+1)
 !
 !----------------------------------------------------------------------
           IF(QC(I,J,LM).GT.EPSQ)THEN

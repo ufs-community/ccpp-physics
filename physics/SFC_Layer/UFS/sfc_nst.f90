@@ -4,7 +4,7 @@
 !> This module contains the CCPP-compliant GFS near-surface sea temperature scheme.
 module sfc_nst
 
-  use machine ,               only : kind_phys, kp => kind_phys
+  use ccpp_kinds,               only : kind_phys, kp => kind_phys
   use funcphys ,              only : fpvs
   use module_nst_parameters , only : one, zero, half
   use module_nst_parameters , only : t0k, cp_w, omg_m, omg_sh, sigma_r, solar_time_6am, sst_max
@@ -469,7 +469,7 @@ contains
                 endif
 
                 !  apply fca
-                if ( d_conv(i) > zero ) then
+                if ( d_conv(i) > zero .and. xt(i) > zero ) then
                    !>  - If thickness of free convection layer > 0.0, call dtm_1p_fca()
                    !! to apply free convection adjustment.
                    !>   - If \a dtl thickness >= module_nst_parameters::z_w_max(), call dtl_reset()

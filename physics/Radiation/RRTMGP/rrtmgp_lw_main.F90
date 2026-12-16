@@ -4,7 +4,7 @@
 !> This module contains the RRTMGP-LW radiation scheme
 module rrtmgp_lw_main
   use mpi_f08
-  use machine,                only: kind_phys, kind_dbl_prec
+  use ccpp_kinds,                only: kind_phys, kind_dbl_prec
   use mo_optical_props,       only: ty_optical_props_1scl, ty_optical_props_2str
   use mo_rte_lw,              only: rte_lw
   use mo_gas_optics_rrtmgp,   only: ty_gas_optics_rrtmgp
@@ -31,7 +31,7 @@ contains
 !!
   subroutine rrtmgp_lw_main_init(rrtmgp_root_dir, rrtmgp_lw_file_gas, rrtmgp_lw_file_clouds,&
        active_gases_array, nrghice, mpicomm, mpirank, mpiroot, nLay, rrtmgp_phys_blksz,     &
-       errmsg, errflg)
+       is_init_gas_optics, is_init_cloud_optics, errmsg, errflg)
 
     ! Inputs
     character(len=128),intent(in) :: &
@@ -53,9 +53,12 @@ contains
          nLay
 
     ! Outputs
-    character(len=*), intent(out) :: &
+    logical,          intent(inout) :: &
+         is_init_gas_optics,    & !< Initialization flag
+         is_init_cloud_optics     !< Initialization flag
+    character(len=*), intent(  out) :: &
          errmsg                   !< CCPP error message
-    integer,          intent(out) :: &
+    integer,          intent(  out) :: &
          errflg                   !< CCPP error code
 
     ! Initialize CCPP error handling variables 
@@ -64,11 +67,11 @@ contains
 
     ! RRTMGP longwave gas-optics (k-distribution) initialization
     call rrtmgp_lw_gas_optics_init(rrtmgp_root_dir, rrtmgp_lw_file_gas,                  &
-         active_gases_array, mpicomm, mpirank, mpiroot, errmsg, errflg)
+         active_gases_array, mpicomm, mpirank, mpiroot, is_init_gas_optics, errmsg, errflg)
 
     ! RRTMGP longwave cloud-optics initialization
     call rrtmgp_lw_cloud_optics_init(rrtmgp_root_dir, rrtmgp_lw_file_clouds,             &
-         nrghice, mpicomm, mpirank, mpiroot, errmsg, errflg)
+         nrghice, mpicomm, mpirank, mpiroot, is_init_cloud_optics, errmsg, errflg)
 
   end subroutine rrtmgp_lw_main_init
 
@@ -222,23 +225,30 @@ contains
     ! ty_optical_props
     call check_error_msg('rrtmgp_lw_main_gas_optics_run',&
          lw_optical_props_clrsky%alloc_1scl(rrtmgp_phys_blksz, nLay, lw_gas_props))
+    call lw_optical_props_clrsky%set_top_at_1(top_at_1)
+    
     call check_error_msg('rrtmgp_lw_main_sources_run',&
          sources%alloc(rrtmgp_phys_blksz, nLay, lw_gas_props))
     call check_error_msg('rrtmgp_lw_main_cloud_optics_run',&
          lw_optical_props_cloudsByBand%alloc_2str(rrtmgp_phys_blksz, nLay, lw_gas_props%get_band_lims_wavenumber()))
+    call lw_optical_props_cloudsByBand%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_lw_main_precip_optics_run',&
          lw_optical_props_precipByBand%alloc_2str(rrtmgp_phys_blksz, nLay, lw_gas_props%get_band_lims_wavenumber()))
+    call lw_optical_props_precipByBand%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_lw_mian_cloud_sampling_run', &
          lw_optical_props_clouds%alloc_2str(rrtmgp_phys_blksz, nLay, lw_gas_props))
+    call lw_optical_props_clouds%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_lw_main_aerosol_optics_run',&
          lw_optical_props_aerosol_local%alloc_1scl(rrtmgp_phys_blksz, nLay, lw_gas_props%get_band_lims_wavenumber()))
     if (doGP_sgs_cnv) then
        call check_error_msg('rrtmgp_lw_main_cnv_cloud_optics_run',&
             lw_optical_props_cnvcloudsByBand%alloc_2str(rrtmgp_phys_blksz, nLay, lw_gas_props%get_band_lims_wavenumber()))
+       call lw_optical_props_cnvcloudsByBand%set_top_at_1(top_at_1)
     endif
     if (doGP_sgs_pbl) then
        call check_error_msg('rrtmgp_lw_main_pbl_cloud_optics_run',&
             lw_optical_props_pblcloudsByBand%alloc_2str(rrtmgp_phys_blksz, nLay, lw_gas_props%get_band_lims_wavenumber()))
+       call lw_optical_props_pblcloudsByBand%set_top_at_1(top_at_1)
     endif
 
     ! ######################################################################################
@@ -498,7 +508,6 @@ contains
           if (nGauss_angles .gt. 1) then
              call check_error_msg('rrtmgp_lw_main_lw_rte_clrsky',rte_lw(           &
                   lw_optical_props_clrsky,         & ! IN  - optical-properties
-                  top_at_1,                        & ! IN  - veritcal ordering flag
                   sources,                         & ! IN  - source function
                   sfc_emiss_byband,                & ! IN  - surface emissivity in each LW band
                   flux_clrsky,                     & ! OUT - Fluxes
@@ -506,7 +515,6 @@ contains
           else
              call check_error_msg('rrtmgp_lw_main_lw_rte_clrsky',rte_lw(           &
                   lw_optical_props_clrsky,         & ! IN  - optical-properties
-                  top_at_1,                        & ! IN  - veritcal ordering flag
                   sources,                         & ! IN  - source function
                   sfc_emiss_byband,                & ! IN  - surface emissivity in each LW band
                   flux_clrsky,                     & ! OUT - Fluxes
@@ -546,7 +554,6 @@ contains
              ! Compute LW Jacobians
              call check_error_msg('rrtmgp_lw_main_lw_rte_allsky',rte_lw(           &
                   lw_optical_props_clouds,         & ! IN  - optical-properties
-                  top_at_1,                        & ! IN  - veritcal ordering flag
                   sources,                         & ! IN  - source function
                   sfc_emiss_byband,                & ! IN  - surface emissivity in each LW band
                   flux_allsky,                     & ! OUT - Flxues 
@@ -555,7 +562,6 @@ contains
           else
              call check_error_msg('rrtmgp_lw_main_lw_rte_allsky',rte_lw(           &
                   lw_optical_props_clouds,         & ! IN  - optical-properties
-                  top_at_1,                        & ! IN  - veritcal ordering flag
                   sources,                         & ! IN  - source function
                   sfc_emiss_byband,                & ! IN  - surface emissivity in each LW band
                   flux_allsky,                     & ! OUT - Flxues 
@@ -571,7 +577,6 @@ contains
              ! Compute LW Jacobians
              call check_error_msg('rrtmgp_lw_rte_run',rte_lw(           &
                   lw_optical_props_clrsky,         & ! IN  - optical-properties
-                  top_at_1,                        & ! IN  - veritcal ordering flag
                   sources,                         & ! IN  - source function
                   sfc_emiss_byband,                & ! IN  - surface emissivity in each LW band
                   flux_allsky,                     & ! OUT - Flxues 
@@ -580,7 +585,6 @@ contains
           else
              call check_error_msg('rrtmgp_lw_rte_run',rte_lw(           &
                   lw_optical_props_clrsky,         & ! IN  - optical-properties
-                  top_at_1,                        & ! IN  - veritcal ordering flag
                   sources,                         & ! IN  - source function
                   sfc_emiss_byband,                & ! IN  - surface emissivity in each LW band
                   flux_allsky,                     & ! OUT - Flxues 

@@ -16,24 +16,25 @@
 !! \htmlinclude GFS_MP_generic_post_run.html
 !!
       subroutine GFS_MP_generic_post_run(                                                                                 &
-        im, levs, kdt, nrcm, nncl, ntcw, ntrac, imp_physics, imp_physics_gfdl, imp_physics_thompson, imp_physics_tempo,   &
-        imp_physics_nssl, imp_physics_mg, imp_physics_fer_hires, cal_pre, cplflx, cplchm, cpllnd, progsigma, con_g,       &
-        rhowater, rainmin, dtf, frain, rainc, rain1, rann, xlat, xlon, gt0, gq0, prsl, prsi, phii, tsfc, ice, phil, htop, &
-        refl_10cm, imfshalcnv,imfshalcnv_gf,imfdeepcnv,imfdeepcnv_gf,imfdeepcnv_samf, con_t0c, snow, graupel, save_t,     &
-        save_q, rain0, ice0, snow0, graupel0, del, rain, domr_diag, domzr_diag, domip_diag, doms_diag, tprcp, srflag, sr, &
+        im, levs, kdt, tend_opt_mp, nrcm, nncl, ntcw, ntrac, imp_physics, imp_physics_gfdl, imp_physics_thompson,         &
+        imp_physics_tempo, imp_physics_nssl, imp_physics_mg, imp_physics_fer_hires, cal_pre, cplflx, cplchm, cpllnd,      &
+        progsigma, con_g, rhowater, rainmin, dtf, frain, rainc, rain1, rann, xlat, xlon, ten_t, ten_u, ten_v, ten_q, dudt,&
+        dvdt, dtdt, dqdt, gt0, gu0, gv0, gq0, prsl, prsi, phii, tsfc, ice, phil, htop,                                    &
+        refl_10cm, imfshalcnv,imfshalcnv_gf,imfdeepcnv,imfdeepcnv_gf,imfdeepcnv_samf, con_t0c, snow, graupel,             &
+        rain0, ice0, snow0, graupel0, del, rain, domr_diag, domzr_diag, domip_diag, doms_diag, tprcp, srflag, sr,         &
         cnvprcp, totprcp, totice, totsnw, totgrp, cnvprcpb, totprcpb, toticeb, totsnwb, totgrpb, rain_cpl, rainc_cpl,     &
         snow_cpl, pwat, frzr, frzrb, frozr, frozrb, tsnowp, tsnowpb, rhonewsn1, exticeden,                                &
         drain_cpl, dsnow_cpl, lsm, lsm_ruc, lsm_noahmp, raincprv, rainncprv, iceprv, snowprv,                             &
         graupelprv, draincprv, drainncprv, diceprv, dsnowprv, dgraupelprv, dtp, num_diag_buckets,                         &
         dtend, dtidx, index_of_temperature, index_of_process_mp,ldiag3d, qdiag3d,dqdt_qmicro, lssav, num_dfi_radar,       &
         fh_dfi_radar,index_of_process_dfi_radar, ix_dfi_radar, dfi_radar_tten, radar_tten_limits, fhour, prevsq,      &
-        iopt_lake, iopt_lake_clm, lkm, use_lake_model, errmsg, errflg)
+        iopt_lake, iopt_lake_clm, lkm, use_lake_model, t2m, dpt2m, u10m, v10m, lsmask, errmsg, errflg)
 !
-      use machine, only: kind_phys
+      use ccpp_kinds, only: kind_phys
       use calpreciptype_mod, only: calpreciptype
       implicit none
 
-      integer, intent(in) :: im, levs, kdt, nrcm, nncl, ntcw, ntrac, num_dfi_radar, index_of_process_dfi_radar
+      integer, intent(in) :: im, levs, kdt, tend_opt_mp, nrcm, nncl, ntcw, ntrac, num_dfi_radar, index_of_process_dfi_radar
       integer, intent(in) :: imp_physics, imp_physics_gfdl, imp_physics_thompson, imp_physics_mg, imp_physics_fer_hires
       integer, intent(in) :: imp_physics_nssl, iopt_lake_clm, iopt_lake, lkm, imp_physics_tempo
       logical, intent(in) :: cal_pre, lssav, ldiag3d, qdiag3d, cplflx, cplchm, cpllnd, progsigma, exticeden
@@ -44,16 +45,20 @@
       real(kind=kind_phys),                    intent(in)    :: fh_dfi_radar(:), fhour, con_t0c
       real(kind=kind_phys),                    intent(in)    :: radar_tten_limits(:)
       integer,                                 intent(in)    :: ix_dfi_radar(:)
-      real(kind=kind_phys), dimension(:,:),    intent(inout) :: gt0,refl_10cm
+      real(kind=kind_phys), dimension(:,:),    intent(in)    :: ten_u, ten_v, ten_t
+      real(kind=kind_phys), dimension(:,:,:),  intent(in)    :: ten_q
+      real(kind=kind_phys), dimension(:,:),    intent(inout) :: dudt, dvdt, dtdt
+      real(kind=kind_phys), dimension(:,:,:),  intent(inout) :: dqdt
+      real(kind=kind_phys), dimension(:,:),    intent(inout) :: gt0,gu0,gv0,refl_10cm
 
       real(kind=kind_phys),                    intent(in)    :: dtf, frain, con_g, rainmin, rhowater
       real(kind=kind_phys), dimension(:),      intent(in)    :: rain1, xlat, xlon, tsfc
       real(kind=kind_phys), dimension(:),      intent(inout) :: ice, snow, graupel, rainc
       real(kind=kind_phys), dimension(:),      intent(in), optional :: rain0, ice0, snow0, graupel0
       real(kind=kind_phys), dimension(:,:),    intent(in)    :: rann
-      real(kind=kind_phys), dimension(:,:),    intent(in)    :: prsl, save_t, del
+      real(kind=kind_phys), dimension(:,:),    intent(in)    :: prsl, del
       real(kind=kind_phys), dimension(:,:),    intent(in)    :: prsi, phii,phil
-      real(kind=kind_phys), dimension(:,:,:),  intent(in)    :: gq0, save_q
+      real(kind=kind_phys), dimension(:,:,:),  intent(inout) :: gq0
 
       real(kind=kind_phys), dimension(:,:,:),  intent(in), optional :: dfi_radar_tten
 
@@ -93,6 +98,8 @@
       real(kind=kind_phys), dimension(:,:),    intent(inout), optional :: prevsq
       real(kind=kind_phys),                    intent(in)    :: dtp
 
+      real(kind=kind_phys), dimension(:),      intent(in)    :: t2m, dpt2m, u10m, v10m, lsmask 
+
       ! CCPP error handling
       character(len=*), intent(out) :: errmsg
       integer, intent(out) :: errflg
@@ -103,11 +110,12 @@
       real(kind=kind_phys), parameter :: p850    = 85000.0_kind_phys
       ! *DH
 
-      integer :: i, k, ic, itrac, idtend, itime, idtend_radar, idtend_mp, ib
+      integer :: i, k, n, ic, itrac, idtend, itime, idtend_radar, idtend_mp, ib
 
       real(kind=kind_phys), parameter :: zero = 0.0_kind_phys, one = 1.0_kind_phys
       real(kind=kind_phys) :: crain, csnow, onebg, tem, total_precip, tem1, tem2, ttend
       real(kind=kind_phys), dimension(im) :: domr, domzr, domip, doms, t850, work1
+      real(kind=kind_phys), dimension(im,levs) :: save_t
 
       real :: snowrat,grauprat,icerat,curat,prcpncfr,prcpcufr
       real :: rhonewsnow,rhoprcpice,rhonewgr,rhonewice
@@ -121,13 +129,76 @@
       real(kind_phys), dimension(1:im)        :: factor
       real(kind_phys) ze_mp, fctz, delz
       logical :: lfrz
+      real(kind_phys) frampr, framv10m, twet
+      real(kind_phys) ILRp, ILRt, ILRv, ILR
 
 
       ! Initialize CCPP error handling variables
       errmsg = ''
       errflg = 0
-
+      
       onebg = one/con_g
+      ILRp = 0.0 
+      ILRt = 0.0 
+      ILRv = 0.0 
+      ILR = 0.0 
+      
+      save_t = gt0 !save temperature before tendency application in case 
+                   !the temperature tendency application is overwritten by radar tendencies below
+      
+      case_MP_ten: select case (tend_opt_mp)
+        case (1) !immediately apply tendencies
+                  !Current state = current state + dt*current tendency
+                  !Accumulated tendency unchanged
+          do k=1,levs
+            do i=1,im
+              gt0(i,k) = gt0(i,k) + dtp*ten_t(i,k)
+              gu0(i,k) = gu0(i,k) + dtp*ten_u(i,k)
+              gv0(i,k) = gv0(i,k) + dtp*ten_v(i,k)
+              do n = 1, ntrac
+                gq0(i,k,n) = gq0(i,k,n) + dtp*ten_q(i,k,n)
+              end do
+            end do
+          end do
+        case (2) !add tendencies to sum
+                  !Accumulated tendency = accumulated tendency + current tendency
+                  !Current state unchanged
+          do k=1,levs
+            do i=1,im
+              dtdt(i,k) = dtdt(i,k) + ten_t(i,k)
+              dudt(i,k) = dudt(i,k) + ten_u(i,k)
+              dvdt(i,k) = dvdt(i,k) + ten_v(i,k)
+              do n = 1, ntrac
+                dqdt(i,k,n) = dqdt(i,k,n) + ten_q(i,k,n)
+              end do
+            end do
+          end do
+        case (3) !add tendencies to sum and apply
+                  !Current state = current state + dt*(accumulated tendency + current tendency)
+                  !Accumulated tendency = 0
+          do k=1,levs
+            do i=1,im
+              gt0(i,k) = gt0(i,k) + dtp*(dtdt(i,k) + ten_t(i,k))
+              dtdt(i,k) = 0.0
+              gu0(i,k) = gu0(i,k) + dtp*(dudt(i,k) + ten_u(i,k))
+              dudt(i,k) = 0.0
+              gv0(i,k) = gv0(i,k) + dtp*(dvdt(i,k) + ten_v(i,k))
+              dvdt(i,k) = 0.0
+              do n = 1, ntrac
+                gq0(i,k,n) = gq0(i,k,n) + dtp*(dqdt(i,k,n) + ten_q(i,k,n))
+                dqdt(i,k,n) = 0.0
+              end do
+            end do
+          end do
+        case (4) !Current state unchanged
+                  !Accumulated tendency unchanged
+                  !Current tendency unchanged (but will be overwritten during next primary scheme)
+          exit case_MP_ten
+        case default
+          errflg = 1
+          errmsg = 'A tendency application control was outside of the acceptable range (1-4)'
+          return
+      end select case_MP_ten
       
       do i = 1, im
         rain(i) = rainc(i) + frain * rain1(i) ! time-step convective plus explicit
@@ -183,10 +254,35 @@
       if (imp_physics == imp_physics_gfdl .or. imp_physics == imp_physics_thompson .or. &
            imp_physics == imp_physics_tempo .or. imp_physics == imp_physics_nssl ) then
          do i = 1, im
-            if (gt0(i,1) .le. 273) then
-               frzr(i) = frzr(i) + rain0(i)
-               frzrb(i) = frzrb(i) + rain0(i)
+            twet = calculate_tw_vectorized(t2m(i) - 273.15_kind_phys, dpt2m(i) - 273.15_kind_phys, prsl(i,1))
+            if (twet < -7.0) twet = -7.0
+            frampr =  (rain0(i) * 39.37) * 3600. / dtp  
+            framv10m = sqrt( u10m(i) * u10m(i) + v10m(i) * v10m(i)) * 1.944          !convert into knot (1kt ~ 0.51 m/s)
+      
+            if (nint(lsmask(i)) == 1 .and. twet < 0. .and. frampr > 0.01) then !land
+                
+                ILRp = 0.1395 * (frampr ** (-0.541)) 
+                ILRt = -0.0071 * (twet * twet * twet) - 0.1039 * (twet * twet)  &
+                        - 0.3904 * twet + 0.5545 
+                ILRv = 0.0014 * (framv10m * framv10m) + 0.0027 * framv10m + 0.7574
+                
+                if (twet > -0.35) then 
+                   ILR = (0.7 * ILRp) + (0.29 * ILRt) + (0.01  * ILRv)
+                else   
+                   if (framv10m > 12.) then
+                      ILR = (0.73 * ILRp) + (0.01 * ILRt) + (0.26 * ILRv)
+                   else 
+                      ILR = (0.79 * ILRp) + (0.2 * ILRt) + ( 0.01 * ILRv)
+                   endif  
+                endif 
+
+                ILR = max(0.0, min(ILR, 2.0))
+
+                frzr(i) = frzr(i) + ILR * rain0(i)
+                frzrb(i) = frzrb(i) + ILR * rain0(i)
+
             endif
+
             tsnowp(i)  = tsnowp(i)  + snow0(i)
             tsnowpb(i)  = tsnowpb(i)  + snow0(i)
             frozr(i) = frozr(i) + graupel0(i)
@@ -352,7 +448,7 @@
            idtend_mp = dtidx(index_of_temperature,index_of_process_mp)
            if(idtend_radar>0 .or. idtend_mp>0) then
               if(idtend_mp>0) then
-                 dtend(:,1:2,idtend_mp) = dtend(:,1:2,idtend_mp) + (gt0(:,1:2)-save_t(:,1:2))*frain
+                 dtend(:,1:2,idtend_mp) = dtend(:,1:2,idtend_mp) + ten_t(:,1:2)*dtp*frain
               endif
               do k=3,levs-2 ! Avoid model top and bottom in case DA forgets to
                  do i=1,im
@@ -362,12 +458,12 @@
                           dtend(i,k,idtend_radar) = dtend(i,k,idtend_radar) + (gt0(i,k)-save_t(i,k)) * frain
                        endif
                     else if(idtend_mp>0) then
-                       dtend(i,k,idtend_mp) = dtend(i,k,idtend_mp) + (gt0(i,k)-save_t(i,k)) * frain
+                       dtend(i,k,idtend_mp) = dtend(i,k,idtend_mp) + ten_t(i,k)*dtp*frain
                     endif
                  enddo
               enddo
               if(idtend_mp>0) then
-                 dtend(:,levs-1:levs,idtend_mp) = dtend(:,levs-1:levs,idtend_mp) + (gt0(:,levs-1:levs)-save_t(:,levs-1:levs))*frain
+                 dtend(:,levs-1:levs,idtend_mp) = dtend(:,levs-1:levs,idtend_mp) + ten_t(:,levs-1:levs)*dtp*frain
               endif
            endif
         endif
@@ -476,11 +572,14 @@
         if_tendency_diagnostics: if (ldiag3d) then
            idtend = dtidx(index_of_temperature,index_of_process_mp)
            if(idtend>=1) then
-              do k=1,levs
-                 do i=1,im
-                    dtend(i,k,idtend) = dtend(i,k,idtend) + (gt0(i,k)-save_t(i,k)) * frain
-                 enddo
-              enddo
+              !don't overwrite radar tendencies calculated above when radar temperature tendencies are active
+              if(itime>num_dfi_radar) then
+                do k=1,levs
+                  do i=1,im 
+                    dtend(i,k,idtend) = dtend(i,k,idtend) + ten_t(i,k)*dtp*frain
+                  enddo
+                enddo
+              endif
            endif
            if_tracer_diagnostics: if (qdiag3d) then
               dtend_q: do itrac=1,ntrac
@@ -488,7 +587,7 @@
                  if(idtend>=1) then
                     do k=1,levs
                        do i=1,im
-                          dtend(i,k,idtend) = dtend(i,k,idtend) + (gq0(i,k,itrac)-save_q(i,k,itrac)) * frain
+                          dtend(i,k,idtend) = dtend(i,k,idtend) + ten_q(i,k,itrac)*dtp*frain
                        enddo
                     enddo
                  endif
@@ -501,7 +600,7 @@
       if(progsigma)then
          do k=1,levs
             do i=1,im
-               dqdt_qmicro(i,k)=(gq0(i,k,1)-save_q(i,k,1))/dtp
+               dqdt_qmicro(i,k)=ten_q(i,k,1)
             enddo
          enddo
       endif
@@ -550,5 +649,31 @@
       endif
 
       end subroutine GFS_MP_generic_post_run
+
+! this routine is for FRAM alogrithm 
+      elemental function calculate_tw_vectorized(t, td, p_sfc) result(tw)
+      use ccpp_kinds, only: kind_phys 
+      real(kind=kind_phys), intent(in) :: t, td, p_sfc  ! t and td in deg C, p_sfc in Pa or hPa
+      real(kind=kind_phys) :: tw, e_actual, es_tw, f, f_prime, p_hpa, delta
+      real(kind=kind_phys), parameter :: gamma_const = 0.00066_kind_phys
+      integer :: i
+
+      p_hpa = merge(p_sfc / 100.0, p_sfc, p_sfc > 2000.0)
+      e_actual = 6.112 * exp((17.67 * td) / (td + 243.5))
+      tw = 0.5 * (t + td)
+
+      do i = 1, 5  ! 5 iterations are sufficient for <0.001 C precision
+        es_tw = 6.112 * exp((17.67 * tw) / (tw + 243.5))
+        f = es_tw - e_actual + (gamma_const * p_hpa * (tw - t))
+        f_prime = (es_tw * (17.67 * 243.5) / (tw + 243.5)**2) + (gamma_const * p_hpa)
+
+        delta = f / f_prime
+        tw = tw - delta
+
+        ! Strict physical bounds
+        tw = min(max(tw, td), t)
+        if (abs(delta) < 0.001) exit
+      end do
+      end function calculate_tw_vectorized
 
       end module GFS_MP_generic_post

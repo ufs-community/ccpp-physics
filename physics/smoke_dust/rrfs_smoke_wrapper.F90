@@ -5,7 +5,7 @@
  module rrfs_smoke_wrapper
 
    use mpi_f08
-   use machine ,              only : kind_phys
+   use ccpp_kinds,              only : kind_phys
    use rrfs_smoke_config,     only : kemit, dust_opt, seas_opt, do_plumerise,           &
                                      addsmoke_flag, plumerisefire_frq, wetdep_ls_opt,   &
                                      drydep_opt, pm_settling, aero_ind_fdb, ebb_dcycle, &
@@ -259,11 +259,13 @@ contains
         do i=1,im
           do k=kts,kte
             qgrs(i,k,ntfsmoke) = 0.
+            gq0(i,k,ntfsmoke) = 0.
           end do
         end do
       endif
       do i=1,im
         qgrs(i,kts,ntfsmoke) = qgrs(i,kts,ntfsmoke) + smoke_fire(i)
+        gq0(i,kts,ntfsmoke) = gq0(i,kts,ntfsmoke) + smoke_fire(i)
       end do
     endif
 

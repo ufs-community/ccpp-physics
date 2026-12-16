@@ -17,7 +17,7 @@ module cu_ntiedtke_pre
    subroutine cu_ntiedtke_pre_run (flag_init, flag_restart, kdt, fhour, dtp, t, q, prevst, prevsq, &
                                    forcet, forceq, errmsg, errflg)
 
-      use machine, only: kind_phys
+      use ccpp_kinds, only: kind_phys
 
       implicit none
 
@@ -43,8 +43,7 @@ module cu_ntiedtke_pre
       errflg = 0
 
       ! For restart runs, can assume that prevst and prevsq
-      ! are read from the restart files beforehand, same
-      ! for conv_act.
+      ! are read from the restart files beforehand.
       if(flag_init .and. .not.flag_restart) then
         forcet(:,:)=0.0
         forceq(:,:)=0.0

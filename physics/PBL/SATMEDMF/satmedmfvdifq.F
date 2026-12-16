@@ -11,6 +11,7 @@
       use mfpbltq_mod
       use tridi_mod
       use mfscuq_mod
+      use mfscuq_mlm_mod, only : mfscuq_mlm
       !PCC_CANOPY_utilities
       use canopy_utils_mod
 
@@ -87,10 +88,12 @@
 !! (mfscuq.f).
 !! \section detail_satmedmfvidfq GFS satmedmfvdifq Detailed Algorithm
       subroutine satmedmfvdifq_run(im,km,ntrac,ntcw,ntrw,               &
-     &     ntiw,ntke,grav,pi,rd,cp,rv,hvap,hfus,fv,eps,epsm1,              &
+     &     ntiw,ntke,grav,pi,rd,cp,rv,hvap,hfus,fv,eps,epsm1,           &
+     &     mlm,ntsw,ntinc,pfl_lsan,pfi_lsan,                            &
+     &     eflux,rflux,wflux,pflux,                                     &
 !The following three variables are for SA-3D-TKE
      &     def_1,def_2,def_3,sa3dtke,dku3d_h,dku3d_e,                   &
-     &     dv,du,tdt,rtg,u1,v1,t1,q1,usfco,vsfco,use_oceanuv,           &
+     &     rtg,u1,v1,t1,q1,usfco,vsfco,use_oceanuv,                     &
      &     swh,hlw,xmu,garea,zvfun,sigmaf,                              &
      &     psk,rbsoil,zorl,u10m,v10m,fm,fh,                             &
      &     tsea,heat,evap,stress,spd1,kpbl,                             &
@@ -98,17 +101,14 @@
      &     dspheat,dusfc,dvsfc,dtsfc,dqsfc,hpbl,dkt,dku,tkeh,           &
      &     kinver,xkzm_m,xkzm_h,xkzm_s,dspfac,bl_upfr,bl_dnfr,          &
      &     rlmx,elmx,sfc_rlm,tc_pbl,use_lpt,                            &
-!IVAI: canopy inputs from AQM
      &     do_canopy, cplaqm, claie, cfch, cfrt, cclu, cpopu,           &
-!IVAI
      &     ntqv,dtend,dtidx,index_of_temperature,index_of_x_wind,       &
      &     index_of_y_wind,index_of_process_pbl,gen_tend,ldiag3d,       &
+     &     ten_t, ten_u, ten_v,                                         &
      &     errmsg,errflg)
-!IVAI: aux arrays
-!     &     naux2d,naux3d,aux2d,aux3d)
 
 !
-      use machine  , only : kind_phys
+      use ccpp_kinds, only : kind_phys
       use funcphys , only : fpvs
 !
       implicit none
@@ -116,6 +116,10 @@
 !----------------------------------------------------------------------
       integer, intent(in)  :: im, km, ntrac, ntcw, ntrw, ntiw,          &
      &                        ntke, ntqv
+!+mlm              
+      logical, intent(in)  :: mlm
+      integer, intent(in)  :: ntsw, ntinc
+!-mlm              
       integer, intent(in)  :: sfc_rlm
       integer, intent(in)  :: tc_pbl
       integer, intent(in)  :: use_lpt
@@ -128,14 +132,19 @@
       real(kind=kind_phys), intent(in) :: delt, xkzm_m, xkzm_h, xkzm_s
       real(kind=kind_phys), intent(in) :: dspfac, bl_upfr, bl_dnfr
       real(kind=kind_phys), intent(in) :: rlmx, elmx
+!+mlm    For mixed-layer option 
+      real(kind=kind_phys), optional, intent(in) ::                     &
+     &     pfl_lsan(:,:),    pfi_lsan(:,:)
+      real(kind=kind_phys), optional, intent(inout)::                     &
+     &                     eflux(:,:),   pflux(:,:),                    &
+     &                     wflux(:,:),   rflux(:,:)
+!-mlm              
 !PCC CANOPY------------------------------------
       logical, intent(in)  :: do_canopy, cplaqm
-!IVAI: canopy inputs
       real(kind=kind_phys), optional, intent(in)  :: claie(:), cfch(:), &
      &                     cfrt(:), cclu(:), cpopu(:)
       !----------------------------------------------
-      real(kind=kind_phys), intent(inout) :: dv(:,:),     du(:,:),      &
-     &                     tdt(:,:),    rtg(:,:,:),    tkeh(:,:)
+      real(kind=kind_phys), intent(inout) :: rtg(:,:,:),    tkeh(:,:)
       real(kind=kind_phys), intent(in) ::                               &
      &                     u1(:,:),     v1(:,:),                        &
      &                     usfco(:),    vsfco(:),                       &
@@ -171,9 +180,11 @@
 !
 !  flag for tke dissipative heating
       logical, intent(in)  :: dspheat
+      real(kind=kind_phys), intent(out) :: ten_t(:,:),                  &
+     &                                     ten_u(:,:), ten_v(:,:)
 !  flag for TTE-EDMF scheme
       logical, intent(in)  :: tte_edmf
-!
+!     
       character(len=*), intent(out) :: errmsg
       integer,          intent(out) :: errflg
 
@@ -191,6 +202,12 @@
       integer kps,kbx,kmx
       integer lcld(im),kcld(im),krad(im),mrad(im)
       integer kx1(im), kb1(im), kpblx(im)
+!+mlm      
+      real(kind=kind_phys) shear(im,km),buoy(im,km)
+      real(kind=kind_phys) uflux(im,km),vflux(im,km)
+      real(kind=kind_phys) hx(im,km),rad(im,km),prec(im,km)
+      real(kind=kind_phys) tdt(im,km), du(im,km), dv(im,km)
+!-mlm      
 !
       real(kind=kind_phys) te(im,km),   tei(im,km-1), tke(im,km),
      &                     tteh(im,km), tesq(im,km-1),e2(im,0:km)
@@ -256,6 +273,9 @@
 !
       logical  pblflg(im), sfcflg(im), flg(im)
       logical  scuflg(im), pcnvflg(im)
+!+mlm amy
+      logical  mscuflg(im)
+!-mlm
       logical  mlenflg
 !
 !  pcnvflg: true for unstable pbl
@@ -281,7 +301,7 @@
      &                     rdt,     rdz,    qmin,   qlmin,
      &                     rimin,   rbcr,   rbint,  tdzmin,
      &                     rlmn,    rlmn0,  rlmn1,  rlmn2,
-     &                     ttend,   utend,  vtend,  qtend,
+     &                     qtend,
      &                     zfac,    zfmin,  vk,     spdk2,
      &                     tkmin,   tkbmx,  disste, xkgdx,
      &                     xkinv1,  xkinv2,
@@ -324,16 +344,18 @@
 
 !PCC_CANOPY------------------------------------
       integer COUNTCAN,KCAN
-      integer kount         !IVAI
+      integer kount 
       real(kind=kind_phys) FCH,       MOL,   HOL, TLCAN,
      &                     SIGMACAN,  RRCAN, BBCAN,
      &                     AACAN,     ZCAN,  ZFL, BOTCAN,
+     &                     ZZ_INT,
      &                     EDDYVEST1, EDDYVEST_INT
 
       ! in canopy eddy diffusivity [ m**2/s ]
       real(kind=kind_phys), allocatable  :: EDDYVESTX ( : )
       ! in canopy layer [m]
       real(kind=kind_phys), allocatable  :: ZCANX     ( : )
+      real(kind=kind_phys), allocatable  :: ZOOOX     ( : )
       ! Declare local maximum canopy layers
       integer, parameter :: MAXCAN = 1000
       integer, parameter :: mvt   = 30 ! use 30 instead of 27
@@ -346,14 +368,6 @@
      &          2.00, 0.50, 0.00, 0.00, 0.00, 0.00,
      &          0.00, 0.00, 0.00, 0.00, 0.00, 0.00 /
 !----------------------------------------------
-
-!IVAI
-!      integer, intent(in) :: naux2d,naux3d
-!      real(kind_phys), intent(inout) :: aux2d(:,:)
-!      real(kind_phys), intent(inout) :: aux3d(:,:,:)
-!IVAI
-
-!!
       parameter(bfac=100.)
       parameter(wfac=7.0)
       parameter(gamcrt=3.,gamcrq=0.,sfcfrac=0.1)
@@ -368,7 +382,7 @@
       parameter(aphi5=5.,aphi16=16.)
       parameter(elmfac=1.0,elefac=1.0,cql=100.)
       parameter(dw2min=1.e-4,dkmax=1000.,xkgdx=1000.)
-      parameter(qlcr=3.5e-5,zstblmax=2500.)
+      parameter(qlcr=3.5e-5)
       parameter(xkinv1=0.15,xkinv2=0.3)
       parameter(h1=0.33333333,hcrinv=250.)
       parameter(vegflo=0.1,vegfup=1.0,z0lo=0.1,z0up=1.0)
@@ -381,13 +395,15 @@
       parameter(cptke1=0.07,cptke2=0.142,cptke3=0.071)
       parameter(dkmaxles=300.0,sclmin=500.,sclmax=2500.)
       parameter(elmhfac=1.5,elmhmx=1000.,ckh=0.4)
-!
+
 !PCC_CANOPY------------------------------------
       if (do_canopy) then
         if(.not.allocated(EDDYVESTX))
      &    allocate( EDDYVESTX    ( MAXCAN ) )
         if(.not.allocated(ZCANX))
      &    allocate( ZCANX    ( MAXCAN ) )
+        if(.not.allocated(ZOOOX)) 
+     &    allocate( ZOOOX    ( MAXCAN ) )
       endif
 !----------------------------------------------
       if (tc_pbl == 0) then
@@ -399,7 +415,7 @@
         ch0 = 0.55
         ce0 = 0.12
       endif
-!
+
       if(tte_edmf) then
         cfac  = 3.0
         prmax = 6.0
@@ -413,14 +429,16 @@
         ck1   = 0.15
         ch1   = 0.15
       endif
-!
+!+mlm   
+      zstblmax = 2500.
+      if (mlm) then
+        zstblmax = 5000.
+      endif              
+!-mlm      
+
       gravi = 1.0 / grav
       g = grav
       gocp = g / cp
-!     cont=cp/g
-!     conq=hvap/g
-!     conw=1.0/g  ! for del in pa
-!!    parameter(cont=1000.*cp/g,conq=1000.*hvap/g,conw=1000./g) !kpa
       elocp  = hvap / cp
       el2orc = hvap * hvap / (rv * cp)
 !
@@ -440,22 +458,44 @@
       km1 = km - 1
       kmpbl = km / 2
       kmscu = km / 2
+!+mlm      
+      !if MLM check mod set height to model top
+      if (mlm) then
+         kmpbl = km - 1
+         kmscu = km - 1
+      endif
+!-mlm      
 !>  - Compute physical height of the layer centers and interfaces from
 !! the geopotential height (\p zi and \p zl)
       do k=1,km
-        do i=1,im
-          zi(i,k) = phii(i,k) * gravi
-          zl(i,k) = phil(i,k) * gravi
-          xmf(i,k) = 0.
-          xmfd(i,k) = 0.
-          buou(i,k) = 0.
-          buod(i,k) = 0.
-          wush(i,k) = 0.
-          ckz(i,k) = ck1
-          chz(i,k) = ch1
-          rlmnz(i,k) = rlmn0
-        enddo
+         do i=1,im
+            zi(i,k) = phii(i,k) * gravi
+            zl(i,k) = phil(i,k) * gravi
+            xmf(i,k) = 0.
+            xmfd(i,k) = 0.
+            buou(i,k) = 0.
+            buod(i,k) = 0.
+            wush(i,k) = 0.
+            ckz(i,k) = ck1
+            chz(i,k) = ch1
+            rlmnz(i,k) = rlmn0
+!+mlm
+            if (mlm) then
+               if (k.lt.km) xlamde(i,k) = 0.
+               rad(i,k) = 0.
+               tdt(i,k) = 0.
+               du(i,k) = 0.
+               dv(i,k) = 0.              
+               if (present(pfi_lsan) .and. present(pfl_lsan)) then
+                  prec(i,k) = -(pfi_lsan(i,k) + pfl_lsan(i,k))
+               else
+                  prec(i,k) = 0.
+               endif
+            endif
+!-mlm
+         enddo
       enddo
+     
       do i=1,im
         zi(i,km+1) = phii(i,km+1) * gravi
       enddo
@@ -574,6 +614,7 @@
          pftke(i)=1.0
          pblflg(i)= .true.
          sfcflg(i)= .true.
+         mscuflg(i) = .false.
          if(rbsoil(i) > 0.) sfcflg(i) = .false.
          pcnvflg(i)= .false.
          scuflg(i)= .true.
@@ -616,6 +657,11 @@
             else
               tem1=max(q1(i,k,ntiw),qlmin)
               qice(i,k) = tem1
+!+mlm              
+              if(mlm .and. ntsw > 0) then
+                tem1 = max(q1(i,k,ntsw)+q1(i,k,ntiw),qlmin)
+              endif
+!-mlm              
             endif
             qlx(i,k) = tem + tem1
             ptem = hvap*tem + (hvap+hfus)*tem1
@@ -625,6 +671,17 @@
             slx(i,k) = cp * t1(i,k) + phil(i,k) - hvap*qlx(i,k)
             qliq(i,k) = qlx(i,k)
           endif
+!+mlm  !
+          if (mlm) then
+             hx(i,k)    = cp * t1(i,k) + phil(i,k) + hvap*q1(i,k,1)
+             if (ntiw > 0) then
+                hx(i,k) = hx(i,k) - hfus*q1(i,k,ntiw)
+             endif
+             if(ntsw > 0) then
+                hx(i,k) = hx(i,k) - hfus*q1(i,k,ntsw)
+             endif
+          endif
+!-mlm          
           tem2       = 1.+fv*max(q1(i,k,1),qmin)-qlx(i,k)
           thvx(i,k)  = theta(i,k) * tem2
           tvx(i,k)   = t1(i,k) * tem2
@@ -705,6 +762,15 @@
           radx(i,k) = tem*(swh(i,k)*xmu(i)+hlw(i,k))
         enddo
       enddo
+!+mlm
+      if (mlm) then
+         do k=2,km1
+            do i=1,im
+               rad(i,k) = rad(i,k-1) - radx(i,k)
+            enddo
+         enddo
+      endif
+!-mlm      
 !>  - Compute stable/unstable PBL flag (pblflg) based on the total
 !! surface energy flux (\e false if the total surface energy flux
 !! is into the surface)
@@ -1009,7 +1075,7 @@
       do i=1,im
         if(pblflg(i)) then
           if(zol(i) < zolcru) then
-            pcnvflg(i) = .true.
+              pcnvflg(i) = .true.
           endif
           wst3(i) = gotvx(i,1)*sflux(i)*hpbl(i)
           wstar(i)= wst3(i)**h1
@@ -1210,6 +1276,12 @@
       do i = 1, im
         if(scuflg(i) .and. krad(i) <= 1) scuflg(i)=.false.
         if(scuflg(i) .and. radmin(i)>=0.) scuflg(i)=.false.
+!+mlm amy
+        if (scuflg(i) .and. mlm) then
+            mscuflg(i) = scuflg(i)
+            scuflg(i) = .false.
+         endif
+!-mlm      
       enddo
 !
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1251,11 +1323,18 @@
      &    tcko,qcko,ucko,vcko,xlamue,bl_upfr)
 !>  - Call mfscuq(), which is a new mass-flux parameterization for
 !!    stratocumulus-top-induced turbulence mixing. For details of the mfscuq subroutine, step into its documentation ::mfscuq
+
+!+mlm      
+      if (.not. mlm) then
+!-mlm      
       call mfscuq(im,im,km,kmscu,ntcw,ntrac1,dt2,
      &    scuflg,zl,zm,q1,t1,u1,v1,plyr,pix,
      &    thlx,thvx,thlvx,gdx,thetae,
      &    krad,mrad,radmin,buod,wush,tkemean,vez0fun,xmfd,
      &    tcdo,qcdo,ucdo,vcdo,xlamde,bl_dnfr)
+!+mlm      
+      end if
+!-mlm      
 
       if (tc_pbl == 1) then
 !>  - unify mass fluxes with Cu
@@ -1745,30 +1824,15 @@
       endif !sa3dtke
 
 !PCC_CANOPY------------------------------------
-      kount=0 !IVAI
       if (do_canopy .and. cplaqm) then
 
-!IVAI
-!        print*, 'SATMEDMFVDIFQ_RUN: CLAIE = ', claie(:)
-!        print*, 'SATMEDMFVDIFQ_RUN: CFCH = ' , cfch (:)
-!        print*, 'SATMEDMFVDIFQ_RUN: CFRT = ' , cfrt (:)
-!        print*, 'SATMEDMFVDIFQ_RUN: CCLU = ' , cclu (:)
-!        print*, 'SATMEDMFVDIFQ_RUN: CPOPU= ' , cpopu(:)
-! 2D aux arrays: canopy data in diffusion
-!        aux2d(:,1) = cfch (:)
-!        aux2d(:,2) = claie(:)
-!        aux2d(:,3) = cfrt(:)
-
-! 3D aux arrays: before canopy correction
-!        aux3d(:,:,1) = dkq(:,:)
-!        aux3d(:,:,2) = dkt(:,:)
-!        aux3d(:,:,3) = dku(:,:)
-!IVAI
         do k = 1, km1-1
+
+          kount=0 !IVAI
+          ZOOOX(:) = 1.  ! IVAI
+
           do i = 1, im
 
-!IVAI: AQM canopy Inputs
-!           FCH = fch_table(vegtype(i)) !top of canopy from look-up table
             FCH = cfch(i)               !top of canopy from AQM canopy inputs
             IF (k .EQ. 1) THEN !use model layer interfaces
               KCAN = 1
@@ -1784,35 +1848,15 @@
             IF (KCAN .EQ. 1) THEN !canopy inside model layer
 !           Check for other Contiguous Canopy Grid Cell Conditions
 
-!           Not a contigous canopy cell
+!           Not a contiguous canopy cell
             IF (   claie(i) .LT. 0.1
      &        .OR. cfch (i) .LT. 0.5
-!IVAI: modified contiguous canopy condition
-!    &        .OR. MAX(0.0, 1.0 - cfrt(i)) .GT. 0.5
      &        .OR. MAX(0.0, 1.0 - cfrt(i)) .GT. 0.75
-!IVAI
      &        .OR. cpopu(i) .GT. 10000.0
      &        .OR. (EXP(-0.5*claie(i)*cclu(i)) .GT. 0.45
      &                          .AND. cfch(i)  .LT. 18.) ) THEN
 
-
-!TODO: Canopy Inputs
-!                        IF ( XCANOPYLAI .LT. 0.1  !from canopy inputs
-!                        IF ( lai(i) .LT. 0.1  !from LSM
-!     &                   .OR. FCH .LT. 0.5 ) THEN
-!     &                   .OR. MAX(0.0, 1.0 - XCANOPYFRT) .GT. 0.5
-!     &                   .OR. POPU .GT. 10000.0
-!     &                   .OR. EXP(-0.5*XCANOPYLAI*XCANOPYCLU).GT. 0.45
-!     &                      .AND. FCH .LT. 18.0 ) THEN
-
-              dkt(i,k)= dkt(i,k)
-              dkq(i,k)= dkq(i,k)
-              dku(i,k)= dku(i,k)
-
             ELSE ! There is a contiguous forest canopy, apply correction over canopy layers
-
-! Output contiguous canopy mask
-!              if (kount .EQ. 0 ) aux2d(i,5) = aux2d(i,5) + 1
 
 !Raupauch M. R. A Practical Lagrangian method for relating scalar
 !concentrations to
@@ -1826,7 +1870,7 @@
               COUNTCAN = 0   ! Initialize canopy layers
 
               IF (k .EQ. 1) THEN  !Find bottom in each model layer
-                  BOTCAN = 0.5
+                  BOTCAN = 0.0    ! 0.5 (Jan10)
               ELSE
                   BOTCAN = zi(i,k)
               END IF
@@ -1884,34 +1928,57 @@
                  IF ( HOL .GE.  0.9 ) THEN  !VERY STABLE
                     SIGMACAN = 0.25*ustar(i)
                  END IF
-                 IF ( ZCAN .EQ. ZFL )  THEN ! Each model layer that includes canopy
-                  EDDYVEST1 = (SIGMACAN*SIGMACAN)*TLCAN
-                 ELSE IF ( ZCAN .LE. FCH )  THEN !in-canopy layers and set arrays
-                  COUNTCAN = COUNTCAN + 1
-                  ZCANX (COUNTCAN)     = ZCAN
-                  EDDYVESTX (COUNTCAN) = (SIGMACAN*SIGMACAN)*TLCAN
+
+                 IF ( ZCAN .EQ. ZFL )  ! THEN ! Each model layer that includes canopy
+     &              EDDYVEST1 = (SIGMACAN*SIGMACAN)*TLCAN ! Model-layer top diffusivity
+
+! Average In-Canopy diffusivity gives larger canopy correction (2022)
+!                IF ( ZCAN .LE. FCH )  THEN          ! Average In-Canopy   diffusivity (2022) 
+! Average model-layer diffusivity gives smaller canopy correction (pre-2022) & Jan9, 2026
+                 IF ( ZCAN .LE. ZFL )  THEN         ! Average model-layer diffusivity (2026)
+
+                   COUNTCAN = COUNTCAN + 1
+                   ZCANX     (COUNTCAN) = ZCAN
+                   EDDYVESTX (COUNTCAN) = (SIGMACAN*SIGMACAN)*TLCAN
+
                  END IF
+
                  ZCAN = ZCAN-0.5  !step down in-canopy resolution of 0.5m
+
               END DO !end loop on canopy layers
-              EDDYVEST_INT = IntegrateTrapezoid((ZCANX(COUNTCAN:1:-1)
-     &                                ),EDDYVESTX(COUNTCAN:1:-1)) / ZFL
-              dkt(i,k)= (dkt(i,k)/EDDYVEST1) * EDDYVEST_INT !Scale dkt to resolved eddy diffusivity
-              dkq(i,k)= (dkq(i,k)/EDDYVEST1) * EDDYVEST_INT !Scale dkq to resolved eddy diffusivity
-              dku(i,k)= (dku(i,k)/EDDYVEST1) * EDDYVEST_INT !Scale dku to resolved eddy diffusivity
 
-!IVAI: Output contiguos canopy correction bottom layer and 3D
-!              if ( kount .EQ.  0)
-!     &           aux2d(i,4) = 1./EDDYVEST1  * EDDYVEST_INT
-!              aux3d(i,k,4) = 1./EDDYVEST1  * EDDYVEST_INT
-!IVAI
+            IF (COUNTCAN > 0 ) THEN
 
-            END IF   ! contigous canopy conditions
+              IF (COUNTCAN .EQ. 1) THEN
+                 ZZ_INT= ZCANX(COUNTCAN)  ! FCH (set to FCH if COUNTCAN is 1)
+              ELSE
+                 ZZ_INT= IntegrateTrapezoid(
+     &                  ZCANX(COUNTCAN:1:-1), ZOOOX(COUNTCAN:1:-1))
+              END IF
+ 
+              IF (COUNTCAN .EQ. 1) THEN
+                 EDDYVEST_INT = EDDYVESTX(COUNTCAN)
+              ELSE
+
+                 EDDYVEST_INT = IntegrateTrapezoid((ZCANX(COUNTCAN:1:-1)
+     &                                ),EDDYVESTX(COUNTCAN:1:-1)) / 
+     &                                  ZZ_INT
+              END IF
+
+! Comment out to turn OFF the integrated canopy effect
+!Apr17        dkt(i,k)= (dkt(i,k)/EDDYVEST1) * EDDYVEST_INT !Scale dkt to resolved eddy diffusivity
+!Apr17        dkq(i,k)= (dkq(i,k)/EDDYVEST1) * EDDYVEST_INT !Scale dkq to resolved eddy diffusivity
+!Apr17        dku(i,k)= (dku(i,k)/EDDYVEST1) * EDDYVEST_INT !Scale dku to resolved eddy diffusivity
+
+            END IF ! (COUNTCAN > 0)
+
+            END IF   ! contiguous canopy conditions
 
             END IF   ! (KCAN .EQ. 1) model layer(s) containing canopy
 
           enddo !i
 
-          kount = kount + 1 !IVAI
+          kount = kount + 1 
 
         enddo !k
 
@@ -1993,7 +2060,7 @@
               ptem = 0.
             endif
             ptem2 = ptem2 + ptem
-!
+
             tem2 = stress(i)*ustar(i)*phims(i)/(vk*zl(i,1))
             shrp = 0.5 * (tem1 + ptem1 + ptem2 + tem2)
           else
@@ -2076,8 +2143,39 @@
           else
             prod(i,k) = buop + shrp
           endif
+!+mlm
+          buoy(i,k)  = buop
+          shear(i,k) = shrp
+!-mlm
+          
         enddo
       enddo
+!+mlm !stratocumulus mixed-layer model for turbulent fluxes
+!tke updated with transport fluxes following Solomon et al. 2026
+      if (mlm) then
+         call mfscuq_mlm(im,im,km,ntcw,ntsw,ntiw,ntinc,
+     &        ntrac1,mscuflg,zl,zm,q1,t1,u1,v1,
+     &        prec,rad,buoy,prsl,slx,hx,thlvx,
+     &        radmin, kcld, krad,         
+     &        uflux,vflux,tdt,du,dv,rtg,
+     &        eflux,rflux,wflux,pflux)
+
+         do k = 1, km1
+            do i = 1, im
+
+               if (k.gt.1) then
+                  tem1 = uflux(i,k)*(u1(i,k)-u1(i,k-1))*rdzt(i,k-1)
+                  tem2 = vflux(i,k)*(v1(i,k)-v1(i,k-1))*rdzt(i,k-1)
+
+                  shear(i,k) = shear(i,k) - tem1 - tem2
+                  prod(i,k)  = buoy(i,k) + shear(i,k)
+               endif
+
+            enddo
+         enddo
+      endif
+
+!-mlm      
 !
 !----------------------------------------------------------------------
 !>  - First predict te due to te production & dissipation(diss)
@@ -2104,7 +2202,6 @@
            tem=def_3(i,k)
 !          tem=min(tem,1.0)
            te(i,k) = te(i,k) + dtn * (prod(i,k)-disste+tem)
-!          te(i,k) = max(te(i,k), tkmin)
            te(i,k) = max(te(i,k), tkmnz(i,k))
         enddo
        enddo
@@ -2115,14 +2212,20 @@
        do k = 1,km1
         do i=1,im
            tem = sqrt(te(i,k))
-           ptem = ce0 / ele(i,k)
+!+mlm           
+           if (mscuflg(i)) then
+              ptem = min(ce0 / ele(i,k), 0.005)
+           else
+              ptem = ce0 / ele(i,k)
+           endif
+!-mlm           
            disste = ptem * te(i,k) * tem
            tem1 = prod(i,k) + te(i,k) / dtn
            disste = max(min(disste, tem1), 0.)
            if(.not. tte_edmf) diss(i,k) = disste
            te(i,k) = te(i,k) + dtn * (prod(i,k)-disste)
            te(i,k) = max(te(i,k), tkmnz(i,k))
-!          te(i,k) = max(te(i,k), tkmin)
+
         enddo
        enddo
        enddo
@@ -2367,7 +2470,6 @@ c
 !>  - Call tridit() to solve tridiagonal problem for TKE
 c
       call tridit(im,km,1,al,ad,au,f1,au,f1)
-!
 ! Negative TKE or TTE are set to zero after borrowing it from positive
 !   values within the mass-flux transport layers
 !
@@ -2472,6 +2574,8 @@ c
           endif
         enddo
       enddo
+
+
 c
 !>  - Recover the tendency of TKE or TTE
 c
@@ -2917,10 +3021,14 @@ c
 c
       do  k = 1,km
          do i = 1,im
-            ttend      = (f1(i,k)-t1(i,k))*rdt
-            qtend      = (f2(i,k)-q1(i,k,1))*rdt
-            tdt(i,k)   = tdt(i,k)+ttend
-            rtg(i,k,1) = rtg(i,k,1)+qtend
+            ten_t(i,k)   = (f1(i,k)-t1(i,k))*rdt
+            qtend        = (f2(i,k)-q1(i,k,1))*rdt
+            rtg(i,k,1)   = rtg(i,k,1)+qtend
+!+mlm      
+            if (mlm) then
+               ten_t(i,k)   = ten_t(i,k) + tdt(i,k)
+            endif            
+!-mlm      
 !           dtsfc(i)   = dtsfc(i)+cont*del(i,k)*ttend
 !           dqsfc(i)   = dqsfc(i)+conq*del(i,k)*qtend
          enddo
@@ -2936,8 +3044,7 @@ c
         if(idtend>=1) then
           do  k = 1,km
             do i = 1,im
-              ttend      = (f1(i,k)-t1(i,k))*rdt
-              dtend(i,k,idtend) = dtend(i,k,idtend)+ttend*delt
+              dtend(i,k,idtend) = dtend(i,k,idtend)+ten_t(i,k)*delt
             enddo
           enddo
         endif
@@ -2989,8 +3096,7 @@ c
           do i = 1,im
 !           tem = min(diss(i,k), dspmax)
 !           ttend = tem / cp
-            ttend = diss(i,k) / cp
-            tdt(i,k) = tdt(i,k) + dspfac * ttend
+            ten_t(i,k) = ten_t(i,k) + dspfac * diss(i,k) / cp
           enddo
         enddo
         if(ldiag3d .and. .not. gen_tend) then
@@ -2998,8 +3104,8 @@ c
           if(idtend>=1) then
             do k = 1,km1
               do i = 1,im
-                ttend = diss(i,k) / cp
-                dtend(i,k,idtend) = dtend(i,k,idtend)+dspfac*ttend*delt
+                dtend(i,k,idtend) = dtend(i,k,idtend)+              
+     &                              (dspfac * diss(i,k) / cp)*delt
               enddo
             enddo
           endif
@@ -3072,14 +3178,22 @@ c
 c
       do k = 1,km
          do i = 1,im
-            utend = (f1(i,k)-u1(i,k))*rdt
-            vtend = (f2(i,k)-v1(i,k))*rdt
-            du(i,k)  = du(i,k)+utend
-            dv(i,k)  = dv(i,k)+vtend
+            ten_u(i,k) = (f1(i,k)-u1(i,k))*rdt
+            ten_v(i,k) = (f2(i,k)-v1(i,k))*rdt
 !           dusfc(i) = dusfc(i)+conw*del(i,k)*utend
 !           dvsfc(i) = dvsfc(i)+conw*del(i,k)*vtend
          enddo
       enddo
+!+mlm            
+      if (mlm) then
+        do k = 1,km
+           do i = 1,im
+              ten_u(i,k) = ten_u(i,k) + du(i,k)
+              ten_v(i,k) = ten_v(i,k) + dv(i,k)
+           enddo
+        enddo
+      endif
+!-mlm            
       if (use_oceanuv) then
         do i = 1,im
           spd1_m=sqrt( (u1(i,1)-usfco(i))**2+(v1(i,1)-vsfco(i))**2 )
@@ -3098,8 +3212,7 @@ c
         if(idtend>=1) then
           do k = 1,km
             do i = 1,im
-              utend = (f1(i,k)-u1(i,k))*rdt
-              dtend(i,k,idtend) = dtend(i,k,idtend) + utend*delt
+              dtend(i,k,idtend) = dtend(i,k,idtend) + ten_u(i,k)*delt
             enddo
           enddo
         endif
@@ -3108,8 +3221,7 @@ c
         if(idtend>=1) then
           do k = 1,km
             do i = 1,im
-              vtend = (f2(i,k)-v1(i,k))*rdt
-              dtend(i,k,idtend) = dtend(i,k,idtend) + vtend*delt
+              dtend(i,k,idtend) = dtend(i,k,idtend) + ten_v(i,k)*delt
             enddo
           enddo
         endif
@@ -3132,6 +3244,11 @@ c
       endif  !sa3dtke
 !
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      if (do_canopy) then
+        if(allocated(EDDYVESTX)) deallocate(EDDYVESTX)
+        if(allocated(ZCANX)) deallocate(ZCANX)
+      endif
+      
       return
       end subroutine satmedmfvdifq_run
 !> @}

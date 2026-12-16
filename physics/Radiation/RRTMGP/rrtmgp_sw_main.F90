@@ -4,7 +4,7 @@
 !> This module contain the RRTMGP-SW radiation scheme
 module rrtmgp_sw_main
   use mpi_f08
-  use machine,                only: kind_phys, kind_dbl_prec
+  use ccpp_kinds,                only: kind_phys, kind_dbl_prec
   use mo_optical_props,       only: ty_optical_props_2str
   use module_radsw_parameters, only: cmpfsw_type
   use mo_rte_sw,              only: rte_sw
@@ -31,7 +31,7 @@ contains
 !!
   subroutine rrtmgp_sw_main_init(rrtmgp_root_dir, rrtmgp_sw_file_gas, rrtmgp_sw_file_clouds,&
        active_gases_array, nrghice, mpicomm, mpirank, mpiroot, nLay, rrtmgp_phys_blksz,     &
-       errmsg, errflg)
+       is_init_gas_optics, is_init_cloud_optics, errmsg, errflg)
 
     ! Inputs
     character(len=128),intent(in) :: &
@@ -50,9 +50,12 @@ contains
          rrtmgp_phys_blksz,     & !< Number of horizontal points to process at once.
          nLay
     ! Outputs
-    character(len=*), intent(out) :: &
+    logical,          intent(inout) :: &
+         is_init_gas_optics,    & !< Initialization flag
+         is_init_cloud_optics     !< Initialization flag
+    character(len=*), intent(  out) :: &
          errmsg                   !< CCPP error message
-    integer,          intent(out) :: &
+    integer,          intent(  out) :: &
          errflg                   !< CCPP error code
 
     ! Initialize CCPP error handling variables
@@ -61,11 +64,11 @@ contains
 
     ! RRTMGP shortwave gas-optics (k-distribution) initialization
     call rrtmgp_sw_gas_optics_init(rrtmgp_root_dir, rrtmgp_sw_file_gas, active_gases_array,&
-         mpicomm, mpirank, mpiroot, errmsg, errflg)
+         mpicomm, mpirank, mpiroot, is_init_gas_optics, errmsg, errflg)
 
     ! RRTMGP shortwave cloud-optics initialization
     call rrtmgp_sw_cloud_optics_init(rrtmgp_root_dir, rrtmgp_sw_file_clouds,               &
-         nrghice, mpicomm, mpirank, mpiroot, errmsg, errflg)
+         nrghice, mpicomm, mpirank, mpiroot, is_init_cloud_optics, errmsg, errflg)
 
   end subroutine rrtmgp_sw_main_init
 
@@ -233,21 +236,28 @@ contains
     ! ty_optical_props
     call check_error_msg('rrtmgp_sw_main_accumulated_optics_init',&
          sw_optical_props_accum%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props))
+    call sw_optical_props_accum%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_sw_main_cloud_optics_init',&
          sw_optical_props_cloudsByBand%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props%get_band_lims_wavenumber()))
+    call sw_optical_props_cloudsByBand%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_sw_main_precip_optics_init',&
          sw_optical_props_precipByBand%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props%get_band_lims_wavenumber()))
+    call sw_optical_props_precipByBand%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_sw_mian_cloud_sampling_init', &
          sw_optical_props_clouds%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props))
+    call sw_optical_props_clouds%set_top_at_1(top_at_1)
     call check_error_msg('rrtmgp_sw_main_aerosol_optics_init',&
          sw_optical_props_aerosol_local%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props%get_band_lims_wavenumber()))
+    call sw_optical_props_aerosol_local%set_top_at_1(top_at_1)
     if (doGP_sgs_cnv) then
        call check_error_msg('rrtmgp_sw_main_cnv_cloud_optics_init',&
             sw_optical_props_cnvcloudsByBand%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props%get_band_lims_wavenumber()))
+       call sw_optical_props_cnvcloudsByBand%set_top_at_1(top_at_1)
     endif
     if (doGP_sgs_pbl) then
        call check_error_msg('rrtmgp_sw_main_pbl_cloud_optics_init',&
             sw_optical_props_pblcloudsByBand%alloc_2str(rrtmgp_phys_blksz, nLay, sw_gas_props%get_band_lims_wavenumber()))
+       call sw_optical_props_pblcloudsByBand%set_top_at_1(top_at_1)
     endif
 
     if (nDay .gt. 0) then
@@ -550,7 +560,6 @@ contains
           if (clear_column .or. doSWclrsky) then
              call check_error_msg('rrtmgp_sw_main_rte_sw_clrsky',rte_sw(     &
                   sw_optical_props_accum,           & ! IN  - optical-properties
-                  top_at_1,                         & ! IN  - veritcal ordering flag
                   real(coszen(iCols), kind=rte_wp), & ! IN  - Cosine of solar zenith angle
                   toa_src_sw,                       & ! IN  - incident solar flux at TOA
                   sfc_alb_dir,                      & ! IN  - Shortwave surface albedo (direct)
@@ -609,7 +618,6 @@ contains
              ! Compute fluxes
              call check_error_msg('rrtmgp_sw_main_rte_sw_allsky',rte_sw(     &
                   sw_optical_props_accum,           & ! IN  - optical-properties
-                  top_at_1,                         & ! IN  - veritcal ordering flag
                   real(coszen(iCols), kind=rte_wp), & ! IN  - Cosine of solar zenith angle
                   toa_src_sw,                       & ! IN  - incident solar flux at TOA
                   sfc_alb_dir,                      & ! IN  - Shortwave surface albedo (direct)
