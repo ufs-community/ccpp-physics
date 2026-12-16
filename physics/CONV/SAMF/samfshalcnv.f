@@ -60,6 +60,7 @@
      &     ten_q, dot,ncloud,hpbl,ud_mf,dt_mf,cnvw,cnvc,                &
      &     clam,c0s,c1,evef,pgcon,asolfac,hwrf_samfshal,                & 
      &     sigmain,sigmaout,omegain,omegaout,betadcu,betamcu,betascu,   &
+     &     sigmab_coldstart,                                            &
      &     lbb1,lbb2,lbb3,dt_decay,cat_adj_shal,errmsg,errflg)
 !
       use ccpp_kinds, only : kind_phys
@@ -101,7 +102,7 @@
       real(kind=kind_phys), intent(in) :: clam,    c0s,     c1,         &
      &                     asolfac, evef, pgcon
       logical,          intent(in)  :: hwrf_samfshal,first_time_step,   &
-     &     restart,progsigma,progomega
+     &     restart,progsigma,sigmab_coldstart,progomega
       real(kind=kind_phys), intent(in) :: cat_adj_shal
       character(len=*), intent(out) :: errmsg
       integer,          intent(out) :: errflg
@@ -2154,7 +2155,8 @@ c
             sigmain_loc(:,:) = 0.0_conv_wp
          endif
 !      Initial computations, dynamic q-tendency
-         if(first_time_step .and. .not.restart)then
+         if(first_time_step .and. (.not.restart .or. 
+     &              sigmab_coldstart))then
             do k = 1,km
                do i = 1,im
                   qadv(i,k)=0.0_conv_wp
@@ -2178,7 +2180,7 @@ c
          flag_shallow = .true.
          flag_mid = .false.
          call progsigma_calc(im,km,first_time_step,restart,flag_shallow,
-     &        flag_mid,del,tmfq,qmicro_loc,dbyo1,zdqca,
+     &        flag_mid,sigmab_coldstart,del,tmfq,qmicro_loc,dbyo1,zdqca,
      &        omega_u,zeta,real(hvap, kind=conv_wp),real(delt,
      &        kind=conv_wp),qadv,kb,kbcon1,ktcon,cnvflg,real(betascu,
      &        kind=conv_wp),real(betamcu, kind=conv_wp),real(betadcu,
