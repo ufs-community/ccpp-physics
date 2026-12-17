@@ -11,7 +11,7 @@ module mp_tempo
 
       !physical constants that are set from the host
       use module_mp_tempo_params, only : pi, lvap0, lfus, lsub, rv, rdry, cp, t0, r_uni, rho_w
-      use module_mp_tempo_params, only : roverrv, eps, naccn0, naccn1, nain0, nain1
+      use module_mp_tempo_params, only : roverrv, eps, r1, naccn0, naccn1, nain0, nain1
       use module_mp_tempo_params, only : initialize_parameters
       use module_mp_tempo_params, only : demott_nuc_ssati
       use module_mp_tempo_cfgs, only : ty_tempo_cfgs
@@ -196,13 +196,14 @@ module mp_tempo
          ! Density of moist air in kg m-3 and inverse density of air
          rho = roverrv*prsl/(con_rd*tgrs*(qv+roverrv))
 
-         ! Ensure we have 1st guess ice number where mass non-zero but no number.
-         where(qi == 0.0) ni = 0.0
-         where(qi > 0.0 .and. ni <= 0.0) ni = calc_ice_number(qi, tgrs)
+         ! Ensure we have 1st guess ice number where mass is > r1 but no number;
+         ! masses <= r1 are treated as zero (avoids floating point exceptions for tiny values)
+         where(qi <= r1) ni = 0.0
+         where(qi > r1 .and. ni <= 0.0) ni = calc_ice_number(qi, tgrs)
 
-        ! Ensure we have 1st guess rain number where mass non-zero but no number.
-         where(qr == 0.0) nr = 0.0
-         where(qr > 0.0 .and. nr <= 0.0) nr = calc_rain_number(qr, tgrs)
+         ! Ensure we have 1st guess rain number where mass is > r1 but no number
+         where(qr <= r1) nr = 0.0
+         where(qr > r1 .and. nr <= 0.0) nr = calc_rain_number(qr, tgrs)
 
          ! Geopotential height in m2 s-2 to height in m
          hgt = phil/con_g
@@ -286,9 +287,9 @@ module mp_tempo
          end if
 
          if (is_aerosol_aware .or. merra2_aerosol_aware) then
-           ! Ensure we have 1st guess cloud droplet number where mass non-zero but no number.
-           where(qc <= 0.0) nc = 0.0
-           where(qc > 0 .and. nc <= 0.0) nc = calc_cloud_number(qc, nwfa*rho) ! still expects number concentration for aerosols
+           ! Ensure we have 1st guess cloud droplet number where mass is > r1 but no number
+           where(qc <= r1) nc = 0.0
+           where(qc > r1 .and. nc <= 0.0) nc = calc_cloud_number(qc, nwfa*rho) ! still expects number concentration for aerosols
          endif  
 
          if (convert_dry_rho) then
