@@ -742,6 +742,9 @@ contains
        endif
       enddo
       n1 = n2 - 1
+!     time weights use aer_time(13)=380.5, so compute them before wrapping n2
+      tx1 = (aer_time(n2) - rjday) / (aer_time(n2) - aer_time(n1))
+      tx2 = 1.0 - tx1
       if (n2 > 12) n2 = n2 -12
 !     need to read a new month 
       if (n1.ne.n1sv) then
@@ -758,9 +761,6 @@ contains
         n2sv=n2
       end if
 !
-      tx1 = (aer_time(n2) - rjday) / (aer_time(n2) - aer_time(n1))
-      tx2 = 1.0 - tx1
-      if (n2 > 12) n2 = n2 -12
 
       do j=1,npts
          TEMJ     = 1.0 - DDY(J)
