@@ -389,6 +389,8 @@ contains
     real(kind=kind_phys),    intent(in), dimension(:,:)   :: del, ugrs, vgrs, tgrs, prsl, prslk, phil
     real(kind=kind_phys),    intent(in), dimension(:,:)   :: prsi, phii
     real(kind=kind_phys),    intent(in), dimension(:,:)   :: q1
+    ! The host passes non-contiguous slices: copy them once on entry, not at each call below
+    contiguous :: del, ugrs, vgrs, tgrs, prsl, prslk, phil, prsi, phii, q1
     integer,                 intent(in), dimension(:)     :: kpbl
     integer,                 intent(in), dimension(:)     :: vtype
 

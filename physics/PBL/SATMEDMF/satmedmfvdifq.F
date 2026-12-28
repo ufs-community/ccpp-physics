@@ -163,6 +163,8 @@
      &                     prsi(:,:), del(:,:),                         &
      &                     prsl(:,:),   prslk(:,:),                     &
      &                     phii(:,:), phil(:,:)
+!  The host passes non-contiguous slices: copy them once on entry, not at each call below
+      contiguous :: u1, v1, t1, q1
       real(kind=kind_phys), intent(inout), dimension(:,:,:), optional ::&
      &     dtend
       integer, intent(in) :: dtidx(:,:), index_of_temperature,          &
