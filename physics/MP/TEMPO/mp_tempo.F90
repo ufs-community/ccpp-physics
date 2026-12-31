@@ -117,7 +117,8 @@ module mp_tempo
          end if
 
          if (is_aerosol_aware .and. merra2_aerosol_aware) then
-            write(errmsg,'(*(a))') "Logic error: Only one aerosol option can be true, either is_aerosol_aware or merra2_aerosol_aware)"
+            write(errmsg,'(*(a))') "Logic error: Only one aerosol option can be true, " // &
+                                    "either is_aerosol_aware or merra2_aerosol_aware)"
             errflg = 1
             return
          end if
@@ -233,7 +234,8 @@ module mp_tempo
                !.. emission inventory would be better.
                !.. This has been scaled down by an order of magnitude to match TEMPO in MPAS and WRF
                !+---+-----------------------------------------------------------------+
-               if (mpirank==mpiroot) write(*,*) ' There are no initial CCN aerosol surface emission rates. Rates will be created from surface values.'
+               if (mpirank==mpiroot) write(*,*) ' There are no initial CCN aerosol surface emission rates. ' // &
+                                                'Rates will be created from surface values.'
                do i = 1, ncol
                   z1 = hgt(i,2)-hgt(i,1)
                   nwfa2d(i) = nwfa(i,1) * 0.000196 * (5./z1)
@@ -264,7 +266,8 @@ module mp_tempo
            else
              if (mpirank==mpiroot) write(*,*) ' Initial IN aerosols are present.'
              if (MAXVAL(nifa2d) .lt. eps) then
-               if (mpirank==mpiroot) write(*,*) ' There are no initial IN aerosol surface emission rates. Rates will be set to zero.'
+               if (mpirank==mpiroot) write(*,*) ' There are no initial IN aerosol surface emission rates. ' // &
+                                                'Rates will be set to zero.'
                ! calculate IN surface flux here, right now just set to zero
                nifa2d = 0.
              else
@@ -320,7 +323,7 @@ module mp_tempo
         do_radar_ref, &
         is_initialized, tempo_cfgs, ten_q, ten_t, ten_u, ten_v, &
         dspechum, dqc, dqr, dqi, dqs, dqg, dni, dnr, dnc, dnwfa, &
-        dnifa, dng, dvolg, errmsg, errflg)
+        dnifa, dng, dvolg, re_cloud, re_snow, re_ice, errmsg, errflg)
 
 
          ! Interface variables
@@ -385,6 +388,9 @@ module mp_tempo
          real(kind_phys), optional, intent(  out) :: dnifa(:,:)
          real(kind_phys), optional, intent(  out) :: dng(:,:)
          real(kind_phys), optional, intent(  out) :: dvolg(:,:)
+         real(kind_phys), optional, intent(  out) :: re_cloud(:,:)
+         real(kind_phys), optional, intent(  out) :: re_ice(:,:)
+         real(kind_phys), optional, intent(  out) :: re_snow(:,:)
          
          ! CCPP error handling
          character(len=*),          intent(  out) :: errmsg
@@ -584,6 +590,12 @@ module mp_tempo
                  max(0.0, tempo_driver_diags%graupel_liquid_equiv_precip(:,1)) + &
                  max(0.0, tempo_driver_diags%rain_precip(:,1)))/1000._kind_phys
          enddo
+
+         ! We need the effective radii in the radiation. Copy from TEMPO diagnostic type
+         ! to CCPP variable for coupling to radiation.
+         if (tempo_cfgs%re_cloud_flag) re_cloud = tempo_driver_diags%re_cloud(:,:,1)
+         if (tempo_cfgs%re_snow_flag)  re_snow  = tempo_driver_diags%re_snow(:,:,1)
+         if (tempo_cfgs%re_ice_flag)   re_ice   = tempo_driver_diags%re_ice(:,:,1)
 
          ! diagnostics that are not precipitation don't need to be in the inner time loop
          sr = tempo_driver_diags%frozen_fraction(:,1)

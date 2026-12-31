@@ -64,13 +64,6 @@
   dimensions = ()
   type = logical
   intent = in
-[xr_cnvcld]
-  standard_name = flag_for_suspended_convective_clouds_in_Xu_Randall
-  long_name = flag for using suspended convective clouds in Xu Randall
-  units = flag
-  dimensions = ()
-  type = logical
-  intent = in
 [ltp]
   standard_name = extra_top_layer
   long_name = extra top layer for radiation
@@ -1552,6 +1545,34 @@
   units = count
   dimensions = ()
   type = integer
+  intent = in
+[dycore_active]
+  standard_name = control_for_dynamical_core
+  long_name = choice of dynamical core
+  units = flag
+  dimensions = ()
+  type = integer
+  intent = in
+[dycore_fv3]
+  standard_name = identifier_for_fv3_dynamical_core
+  long_name = identifier for FV3 dynamical core
+  units = flag
+  dimensions = ()
+  type = integer
+  intent = in
+[dycore_mpas]
+  standard_name = identifier_for_mpas_dynamical_core
+  long_name = identifier for MPAS dynamical core
+  units = flag
+  dimensions = ()
+  type = integer
+  intent = in
+[first_time_step]
+  standard_name = flag_for_first_timestep
+  long_name = flag for first time step for time integration loop (cold/warmstart)
+  units = flag
+  dimensions = ()
+  type = logical
   intent = in
 [errmsg]
   standard_name = ccpp_error_message
