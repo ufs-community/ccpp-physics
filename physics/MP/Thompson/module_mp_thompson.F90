@@ -177,7 +177,7 @@ module module_mp_thompson
 !.. R1 value, 1.E-12, cannot be set lower because of numerical
 !.. problems with Paul Field's moments and should not be set larger
 !.. because of truncation problems in snow/ice growth.
-   real(wp), parameter, private :: R1 = 1.e-12
+   real(wp), parameter :: R1 = 1.e-12
    real(wp), parameter, private :: R2 = 1.e-6
    real(wp), parameter :: eps = 1.E-15
 
